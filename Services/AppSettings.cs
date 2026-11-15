@@ -39,9 +39,27 @@ public static class AppSettings
 
     public static string UnitsLabel => Units == DistanceUnit.Miles ? "mi" : "km";
 
+    /// <summary>
+    /// Altitude follows the distance unit: miles use feet, kilometers use meters.
+    /// Stored alt values are in feet.
+    /// </summary>
+    public static string AltitudeLabel => Units == DistanceUnit.Miles ? "ft" : "m";
+
     public static double ToKilometers(double value) =>
         Units == DistanceUnit.Miles ? value * 1.609344 : value;
 
     public static double FromKilometers(double kilometers) =>
         Units == DistanceUnit.Miles ? kilometers / 1.609344 : kilometers;
+
+    /// <summary>
+    /// Converts a stored feet value into the altitude unit shown to the user.
+    /// </summary>
+    public static double FromFeet(double feet) =>
+        Units == DistanceUnit.Miles ? feet : feet * 0.3048;
+
+    /// <summary>
+    /// Converts an altitude typed by the user into the feet stored in the database.
+    /// </summary>
+    public static double ToFeet(double value) =>
+        Units == DistanceUnit.Miles ? value : value / 0.3048;
 }

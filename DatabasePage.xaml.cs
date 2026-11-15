@@ -7,7 +7,8 @@ namespace CompassTrackerExplorer;
 
 /// <summary>
 /// Shows the stored radiosonde rows in a scrollable list and filters them by
-/// distance from a position or by a saved geofence (predicted landing position).
+/// distance from a position, by a saved geofence, and by row details such as
+/// AGL, landing altitude, received date, sonde id, and recovery state.
 /// </summary>
 public sealed partial class DatabasePage : Page
 {
@@ -19,7 +20,7 @@ public sealed partial class DatabasePage : Page
     public DatabasePage()
     {
         InitializeComponent();
-        RadiusUnitText.Text = AppSettings.UnitsLabel;
+        UpdateUnitLabels();
         Loaded += DatabasePage_Loaded;
         _initialized = true;
     }
@@ -40,13 +41,25 @@ public sealed partial class DatabasePage : Page
     public static string FormatAltitude(double? value) =>
         value?.ToString("0.##", CultureInfo.CurrentCulture) ?? "—";
 
+    public static string FormatAgl(double? losAlt, double? alt) =>
+        ReadingFilter.GetAgl(losAlt, alt)?.ToString("0.##", CultureInfo.CurrentCulture) ?? "—";
+
+    private void UpdateUnitLabels()
+    {
+        RadiusUnitText.Text = AppSettings.UnitsLabel;
+        MaxAglBox.Header = $"Max AGL ({AppSettings.AltitudeLabel})";
+        MaxAltBox.Header = $"Max landing alt ({AppSettings.AltitudeLabel})";
+        AltHeaderText.Text = $"Alt ({AppSettings.AltitudeLabel})";
+        AglHeaderText.Text = $"AGL ({AppSettings.AltitudeLabel})";
+    }
+
     private async void DatabasePage_Loaded(object sender, RoutedEventArgs e)
     {
         await LoadGeofencesAsync();
 
         var filter = FilterState.Current;
 
-        if (filter is GeofenceFilter geofence)
+        if (filter?.Spatial is GeofenceFilter geofence)
         {
             GeofenceModeRadio.IsChecked = true;
             SelectGeofence(geofence.Id);
@@ -55,7 +68,7 @@ public sealed partial class DatabasePage : Page
         {
             RadiusModeRadio.IsChecked = true;
 
-            if (filter is RadiusFilter radius)
+            if (filter?.Spatial is RadiusFilter radius)
             {
                 LatitudeBox.Value = radius.CenterLatitude;
                 LongitudeBox.Value = radius.CenterLongitude;
@@ -63,49 +76,31 @@ public sealed partial class DatabasePage : Page
             }
         }
 
+        RestoreAttributes(filter);
+        AttributeExpander.IsExpanded = filter?.HasAttributes == true;
         UpdateModePanels();
+        UpdateFilterSummary(filter);
         await LoadAsync(filter);
     }
 
     private async void ApplyFilter_Click(object sender, RoutedEventArgs e)
     {
-        if (!TryCreateFilter(out var filter, out var error))
+        var (filter, error) = await BuildFilterAsync();
+        if (error is not null)
         {
             ShowStatus(InfoBarSeverity.Warning, "Check the filter values", error);
             return;
         }
 
+        if (filter is { IsEmpty: true })
+        {
+            filter = null;
+        }
+
         FilterState.Current = filter;
         StatusInfoBar.IsOpen = false;
+        UpdateFilterSummary(filter);
         await LoadAsync(filter);
-    }
-
-    private async void ApplyGeofence_Click(object sender, RoutedEventArgs e)
-    {
-        if (GeofenceCombo.SelectedItem is not GeofenceSummary summary)
-        {
-            ShowStatus(InfoBarSeverity.Warning, "Choose a geofence", "Select a saved geofence, or use Manage... to create one.");
-            return;
-        }
-
-        try
-        {
-            var filter = await App.Database.GetGeofenceAsync(summary.Id);
-            if (filter is null)
-            {
-                ShowStatus(InfoBarSeverity.Warning, "Geofence not found", "That geofence was deleted. Choose another one.");
-                await LoadGeofencesAsync();
-                return;
-            }
-
-            FilterState.Current = filter;
-            StatusInfoBar.IsOpen = false;
-            await LoadAsync(filter);
-        }
-        catch (Exception ex)
-        {
-            ShowStatus(InfoBarSeverity.Error, "Could not apply geofence", ex.Message);
-        }
     }
 
     private void ManageGeofences_Click(object sender, RoutedEventArgs e)
@@ -119,9 +114,17 @@ public sealed partial class DatabasePage : Page
         LatitudeBox.Value = double.NaN;
         LongitudeBox.Value = double.NaN;
         RadiusBox.Value = double.NaN;
+        MaxAglBox.Value = double.NaN;
+        MaxAltBox.Value = double.NaN;
+        StartDateBox.Text = string.Empty;
+        EndDateBox.Text = string.Empty;
+        SondeIdPatternBox.Text = string.Empty;
+        ExcludeRecoveredCheck.IsChecked = false;
         GeofenceCombo.SelectedItem = null;
+        AttributeExpander.IsExpanded = false;
         StatusInfoBar.IsOpen = false;
         UpdateGeofenceInfo();
+        UpdateFilterSummary(null);
         await LoadAsync(null);
     }
 
@@ -158,6 +161,17 @@ public sealed partial class DatabasePage : Page
             : $"{_geofences.Count:N0} saved";
     }
 
+    private void UpdateFilterSummary(ReadingFilter? filter)
+    {
+        var hasFilter = filter is { IsEmpty: false };
+        FilterSummaryText.Text = hasFilter
+            ? $"Filter: {filter!.Describe()}."
+            : "No filter applied.";
+        AttributeHeaderText.Text = filter?.HasAttributes == true
+            ? "Narrow results (active)"
+            : "Narrow results (optional)";
+    }
+
     private async Task LoadGeofencesAsync()
     {
         try
@@ -177,25 +191,109 @@ public sealed partial class DatabasePage : Page
         GeofenceCombo.SelectedItem = _geofences.FirstOrDefault(summary => summary.Id == id);
     }
 
-    private bool TryCreateFilter(out RadiusFilter filter, out string error)
+    private void RestoreAttributes(ReadingFilter? filter)
     {
-        filter = null!;
+        MaxAglBox.Value = filter?.MaxAglFeet is { } maxAgl ? AppSettings.FromFeet(maxAgl) : double.NaN;
+        MaxAltBox.Value = filter?.MaxAltFeet is { } maxAlt ? AppSettings.FromFeet(maxAlt) : double.NaN;
+        StartDateBox.Text = filter?.StartDate is { } start
+            ? start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            : string.Empty;
+        EndDateBox.Text = filter?.EndDate is { } end
+            ? end.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            : string.Empty;
+        SondeIdPatternBox.Text = filter?.SondeIdPattern ?? string.Empty;
+        ExcludeRecoveredCheck.IsChecked = filter?.ExcludeRecovered == true;
+    }
+
+    private async Task<(ReadingFilter? Filter, string? Error)> BuildFilterAsync()
+    {
+        SpatialFilter? spatial;
+
+        if (GeofenceModeRadio.IsChecked == true)
+        {
+            spatial = null;
+
+            if (GeofenceCombo.SelectedItem is GeofenceSummary summary)
+            {
+                try
+                {
+                    spatial = await App.Database.GetGeofenceAsync(summary.Id);
+                }
+                catch (Exception ex)
+                {
+                    return (null, $"Could not load the geofence: {ex.Message}");
+                }
+
+                if (spatial is null)
+                {
+                    await LoadGeofencesAsync();
+                    return (null, "That geofence was deleted. Choose another one.");
+                }
+            }
+        }
+        else
+        {
+            if (!TryCreateRadiusFilter(out var radius, out var radiusError))
+            {
+                return (null, radiusError);
+            }
+
+            spatial = radius;
+        }
+
+        if (!TryReadAttributes(
+                out var maxAglFeet,
+                out var maxAltFeet,
+                out var startDate,
+                out var endDate,
+                out var pattern,
+                out var attributesError))
+        {
+            return (null, attributesError);
+        }
+
+        return (new ReadingFilter
+        {
+            Spatial = spatial,
+            MaxAglFeet = maxAglFeet,
+            MaxAltFeet = maxAltFeet,
+            StartDate = startDate,
+            EndDate = endDate,
+            SondeIdPattern = pattern,
+            ExcludeRecovered = ExcludeRecoveredCheck.IsChecked == true
+        }, null);
+    }
+
+    /// <summary>
+    /// Builds the radius filter. Returns a null filter (no error) when all three
+    /// radius fields are empty so the row detail filters can be used alone.
+    /// </summary>
+    private bool TryCreateRadiusFilter(out RadiusFilter? filter, out string error)
+    {
+        filter = null;
+        error = string.Empty;
 
         var latitude = LatitudeBox.Value;
+        var longitude = LongitudeBox.Value;
+        var radius = RadiusBox.Value;
+
+        if (double.IsNaN(latitude) && double.IsNaN(longitude) && double.IsNaN(radius))
+        {
+            return true;
+        }
+
         if (double.IsNaN(latitude) || latitude < -90 || latitude > 90)
         {
             error = "Enter a latitude between -90 and 90 in decimal degrees.";
             return false;
         }
 
-        var longitude = LongitudeBox.Value;
         if (double.IsNaN(longitude) || longitude < -180 || longitude > 180)
         {
             error = "Enter a longitude between -180 and 180 in decimal degrees.";
             return false;
         }
 
-        var radius = RadiusBox.Value;
         if (double.IsNaN(radius) || radius <= 0)
         {
             error = $"Enter a radius greater than 0 {AppSettings.UnitsLabel}.";
@@ -203,11 +301,97 @@ public sealed partial class DatabasePage : Page
         }
 
         filter = new RadiusFilter(latitude, longitude, AppSettings.ToKilometers(radius));
+        return true;
+    }
+
+    private bool TryReadAttributes(
+        out double? maxAglFeet,
+        out double? maxAltFeet,
+        out DateOnly? startDate,
+        out DateOnly? endDate,
+        out string? pattern,
+        out string error)
+    {
+        maxAglFeet = null;
+        maxAltFeet = null;
+        startDate = null;
+        endDate = null;
+        pattern = null;
+
+        var maxAgl = MaxAglBox.Value;
+        if (!double.IsNaN(maxAgl))
+        {
+            if (maxAgl < 0)
+            {
+                error = "Max AGL must be 0 or greater.";
+                return false;
+            }
+
+            maxAglFeet = AppSettings.ToFeet(maxAgl);
+        }
+
+        var maxAlt = MaxAltBox.Value;
+        if (!double.IsNaN(maxAlt))
+        {
+            if (maxAlt < 0)
+            {
+                error = "Max landing altitude must be 0 or greater.";
+                return false;
+            }
+
+            maxAltFeet = AppSettings.ToFeet(maxAlt);
+        }
+
+        if (!TryParseOptionalDate(StartDateBox, "Received from", out startDate, out error) ||
+            !TryParseOptionalDate(EndDateBox, "Received to", out endDate, out error))
+        {
+            return false;
+        }
+
+        if (startDate is { } start && endDate is { } end && start > end)
+        {
+            error = "The Received from date must be on or before the Received to date.";
+            return false;
+        }
+
+        var text = SondeIdPatternBox.Text.Trim();
+        pattern = text.Length == 0 ? null : text;
+
         error = string.Empty;
         return true;
     }
 
-    private async Task LoadAsync(SpatialFilter? filter)
+    private static bool TryParseOptionalDate(
+        TextBox box,
+        string label,
+        out DateOnly? date,
+        out string error)
+    {
+        date = null;
+        error = string.Empty;
+
+        var text = box.Text.Trim();
+        if (text.Length == 0)
+        {
+            return true;
+        }
+
+        if (!DateOnly.TryParseExact(
+                text,
+                "yyyy-MM-dd",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out var parsed))
+        {
+            error = $"{label}: enter the date as YYYY-MM-DD, for example 2026-11-01.";
+            return false;
+        }
+
+        date = parsed;
+        return true;
+    }
+
+    private async Task LoadAsync(ReadingFilter? filter)
     {
         try
         {
@@ -223,11 +407,17 @@ public sealed partial class DatabasePage : Page
                 : "No rows match this filter.";
             EmptyText.Visibility = display.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-            if (filter is null)
+            if (filter is null || filter.IsEmpty)
             {
                 CountText.Text = truncated
                     ? $"Latest {MaxRows:N0} of {total:N0} rows"
                     : $"{total:N0} row{(total == 1 ? string.Empty : "s")}";
+            }
+            else if (filter.HasAttributes)
+            {
+                CountText.Text = truncated
+                    ? $"{MaxRows:N0}+ matching"
+                    : $"{rows.Count:N0} of {total:N0} rows match";
             }
             else
             {

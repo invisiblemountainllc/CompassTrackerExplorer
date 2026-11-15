@@ -217,5 +217,5 @@ public static class GeoMath
 /// </summary>
 public static class FilterState
 {
-    public static SpatialFilter? Current { get; set; }
+    public static ReadingFilter? Current { get; set; }
 }

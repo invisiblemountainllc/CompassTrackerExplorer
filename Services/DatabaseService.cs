@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.Data.Sqlite;
 using Windows.Storage;
 
@@ -246,47 +247,91 @@ public sealed class DatabaseService
     }
 
     /// <summary>
-    /// Returns stored radiosonde rows, newest first, optionally limited to a
-    /// great-circle radius around a position (predicted landing coordinates).
+    /// Returns stored radiosonde rows, newest first, optionally limited by a
+    /// spatial filter (radius or geofence) and row detail filters such as AGL,
+    /// landing altitude, received date, sonde id pattern, and recovery state.
     /// </summary>
     public async Task<IReadOnlyList<StoredRadiosondeReading>> GetRadiosondeReadingsAsync(
         int limit = 1000,
-        SpatialFilter? filter = null)
+        ReadingFilter? filter = null)
     {
         await using var connection = await OpenConnectionAsync();
 
         var command = connection.CreateCommand();
+        var conditions = new List<string>();
 
-        if (filter is null)
+        if (filter?.Spatial is { } spatial)
         {
-            command.CommandText =
-                """
-                SELECT Id, RadiosondeId, Recovery, Lat, Lon, Alt, TimeReceived,
-                       LosLat, LosLon, LosAlt, VelH, VelV, Type, Favorites, MarkDelete
-                FROM RadiosondeReadings
-                ORDER BY Id DESC
-                LIMIT $limit;
-                """;
-            command.Parameters.AddWithValue("$limit", limit);
-        }
-        else
-        {
-            var bounds = filter.GetBounds();
-            command.CommandText =
-                """
-                SELECT Id, RadiosondeId, Recovery, Lat, Lon, Alt, TimeReceived,
-                       LosLat, LosLon, LosAlt, VelH, VelV, Type, Favorites, MarkDelete
-                FROM RadiosondeReadings
-                WHERE Lat IS NOT NULL AND Lon IS NOT NULL
-                  AND Lat BETWEEN $minLat AND $maxLat
-                  AND Lon BETWEEN $minLon AND $maxLon
-                ORDER BY Id DESC;
-                """;
+            var bounds = spatial.GetBounds();
+            conditions.Add("Lat IS NOT NULL AND Lon IS NOT NULL");
+            conditions.Add("Lat BETWEEN $minLat AND $maxLat");
+            conditions.Add("Lon BETWEEN $minLon AND $maxLon");
             command.Parameters.AddWithValue("$minLat", bounds.MinLat);
             command.Parameters.AddWithValue("$maxLat", bounds.MaxLat);
             command.Parameters.AddWithValue("$minLon", bounds.MinLon);
             command.Parameters.AddWithValue("$maxLon", bounds.MaxLon);
         }
+
+        if (filter?.MaxAglFeet is { } maxAgl)
+        {
+            conditions.Add("LosAlt IS NOT NULL AND Alt IS NOT NULL");
+            conditions.Add("(LosAlt - Alt) <= $maxAgl");
+            command.Parameters.AddWithValue("$maxAgl", maxAgl);
+        }
+
+        if (filter?.MaxAltFeet is { } maxAlt)
+        {
+            conditions.Add("Alt IS NOT NULL");
+            conditions.Add("Alt <= $maxAlt");
+            command.Parameters.AddWithValue("$maxAlt", maxAlt);
+        }
+
+        if (filter?.StartUtc is { } startUtc)
+        {
+            conditions.Add("TimeReceived IS NOT NULL");
+            conditions.Add("TimeReceived >= $startUtc");
+            command.Parameters.AddWithValue("$startUtc", startUtc.UtcDateTime.ToString("O"));
+        }
+
+        if (filter?.EndUtcExclusive is { } endUtc)
+        {
+            conditions.Add("TimeReceived IS NOT NULL");
+            conditions.Add("TimeReceived < $endUtc");
+            command.Parameters.AddWithValue("$endUtc", endUtc.UtcDateTime.ToString("O"));
+        }
+
+        if (filter?.ExcludeRecovered == true)
+        {
+            conditions.Add("(Recovery IS NULL OR Recovery = 0)");
+        }
+
+        if (filter is not null && !string.IsNullOrWhiteSpace(filter.SondeIdPattern))
+        {
+            conditions.Add("RadiosondeId LIKE $sondePattern ESCAPE '\\'");
+            command.Parameters.AddWithValue(
+                "$sondePattern",
+                SondeIdPatternMatcher.ToSqlLikePattern(filter.SondeIdPattern));
+        }
+
+        var sql = new StringBuilder();
+        sql.AppendLine("SELECT Id, RadiosondeId, Recovery, Lat, Lon, Alt, TimeReceived,");
+        sql.AppendLine("       LosLat, LosLon, LosAlt, VelH, VelV, Type, Favorites, MarkDelete");
+        sql.AppendLine("FROM RadiosondeReadings");
+
+        if (conditions.Count > 0)
+        {
+            sql.AppendLine("WHERE " + string.Join(Environment.NewLine + "  AND ", conditions));
+        }
+
+        sql.AppendLine("ORDER BY Id DESC");
+
+        if (filter is null)
+        {
+            sql.AppendLine("LIMIT $limit");
+            command.Parameters.AddWithValue("$limit", limit);
+        }
+
+        command.CommandText = sql.ToString();
 
         var readings = new List<StoredRadiosondeReading>();
         await using (var reader = await command.ExecuteReaderAsync())
@@ -303,8 +348,7 @@ public sealed class DatabaseService
         }
 
         return readings
-            .Where(row => row.Lat is { } lat && row.Lon is { } lon
-                && filter.Contains(lat, lon))
+            .Where(filter.Matches)
             .Take(limit)
             .ToList();
     }

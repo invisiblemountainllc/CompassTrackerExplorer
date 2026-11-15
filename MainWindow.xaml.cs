@@ -159,7 +159,8 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            var result = KmlExportService.CreateKml(rows, AppSettings.MarkerColor, filter as GeofenceFilter);
+            var geofence = filter?.Spatial as GeofenceFilter;
+            var result = KmlExportService.CreateKml(rows, AppSettings.MarkerColor, geofence);
             await File.WriteAllTextAsync(file.Path, result.Kml, new UTF8Encoding(false));
 
             var message = new StringBuilder();
@@ -168,8 +169,10 @@ public sealed partial class MainWindow : Window
             message.AppendLine();
             message.Append(filter is null
                 ? "The export contains all stored rows."
-                : $"The export contains only rows {filter.Describe()}.");
-            if (filter is GeofenceFilter)
+                : filter.HasAttributes
+                    ? $"The export contains only rows matching: {filter.Describe()}."
+                    : $"The export contains only rows {filter.Describe()}.");
+            if (geofence is not null)
             {
                 message.AppendLine();
                 message.Append("The geofence outline is included so you can see the boundary.");
@@ -201,7 +204,7 @@ public sealed partial class MainWindow : Window
         var dialog = new ContentDialog
         {
             XamlRoot = RootFrame.XamlRoot,
-            Title = "No distance filter applied",
+            Title = "No filter applied",
             Content = new TextBlock
             {
                 Text = $"No filter is active, so the export will include all {rowCount:N0} stored rows. " +

@@ -89,7 +89,7 @@ public sealed partial class GeofencesPage : Page
                 return;
             }
 
-            FilterState.Current = filter;
+            FilterState.Current = (FilterState.Current ?? new ReadingFilter()).WithSpatial(filter);
             Frame.Navigate(typeof(DatabasePage));
         }
         catch (Exception ex)

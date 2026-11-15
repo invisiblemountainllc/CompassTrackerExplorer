@@ -57,7 +57,7 @@
                 <TextBlock
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Style="{StaticResource CaptionTextBlockStyle}"
-                    Text="Filter by predicted landing position. Coordinates are WGS 84 decimal degrees."
+                    Text="Filter by predicted landing position and row details. Coordinates are WGS 84 decimal degrees."
                     TextWrapping="Wrap" />
 
                 <Grid ColumnSpacing="16">
@@ -65,7 +65,6 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
                     <RadioButton
@@ -84,14 +83,6 @@
                         Checked="FilterMode_Changed"
                         Content="Geofence"
                         GroupName="FilterMode" />
-
-                    <Button
-                        x:Name="ClearFilterButton"
-                        Grid.Column="3"
-                        AutomationProperties.AutomationId="ClearFilterButton"
-                        AutomationProperties.Name="Clear distance or geofence filter"
-                        Click="ClearFilter_Click"
-                        Content="Clear filter" />
                 </Grid>
 
                 <Grid x:Name="RadiusPanel" ColumnSpacing="10">
@@ -99,7 +90,6 @@
                         <ColumnDefinition Width="120" />
                         <ColumnDefinition Width="120" />
                         <ColumnDefinition Width="112" />
-                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
@@ -145,16 +135,6 @@
                         VerticalAlignment="Bottom"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         Text="km" />
-
-                    <Button
-                        x:Name="ApplyFilterButton"
-                        Grid.Column="4"
-                        VerticalAlignment="Bottom"
-                        AutomationProperties.AutomationId="ApplyFilterButton"
-                        AutomationProperties.Name="Apply distance filter"
-                        Click="ApplyFilter_Click"
-                        Content="Apply"
-                        Style="{StaticResource AccentButtonStyle}" />
                 </Grid>
 
                 <Grid
@@ -164,7 +144,6 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="320" />
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
@@ -187,22 +166,141 @@
                         TextWrapping="Wrap" />
 
                     <Button
-                        x:Name="ApplyGeofenceButton"
                         Grid.Column="2"
-                        VerticalAlignment="Bottom"
-                        AutomationProperties.AutomationId="ApplyGeofenceButton"
-                        AutomationProperties.Name="Apply geofence filter"
-                        Click="ApplyGeofence_Click"
-                        Content="Apply"
-                        Style="{StaticResource AccentButtonStyle}" />
-
-                    <Button
-                        Grid.Column="3"
                         VerticalAlignment="Bottom"
                         AutomationProperties.AutomationId="ManageGeofencesButton"
                         AutomationProperties.Name="Manage geofences"
                         Click="ManageGeofences_Click"
                         Content="Manage..." />
+                </Grid>
+
+                <Expander
+                    x:Name="AttributeExpander"
+                    AutomationProperties.AutomationId="AttributeExpander"
+                    AutomationProperties.Name="Narrow results filters"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch"
+                    IsExpanded="False">
+                    <Expander.Header>
+                        <TextBlock x:Name="AttributeHeaderText" Text="Narrow results (optional)" />
+                    </Expander.Header>
+
+                    <StackPanel Padding="0,4,0,0" Spacing="8">
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="130" />
+                                <ColumnDefinition Width="160" />
+                                <ColumnDefinition Width="140" />
+                                <ColumnDefinition Width="140" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <NumberBox
+                                x:Name="MaxAglBox"
+                                AutomationProperties.AutomationId="FilterMaxAgl"
+                                AutomationProperties.Name="Maximum AGL"
+                                Header="Max AGL"
+                                Minimum="0"
+                                PlaceholderText="Optional"
+                                SmallChange="100"
+                                SpinButtonPlacementMode="Hidden" />
+
+                            <NumberBox
+                                x:Name="MaxAltBox"
+                                Grid.Column="1"
+                                AutomationProperties.AutomationId="FilterMaxAlt"
+                                AutomationProperties.Name="Maximum landing altitude"
+                                Header="Max landing alt"
+                                Minimum="0"
+                                PlaceholderText="Optional"
+                                SmallChange="100"
+                                SpinButtonPlacementMode="Hidden" />
+
+                            <TextBox
+                                x:Name="StartDateBox"
+                                Grid.Column="2"
+                                AutomationProperties.AutomationId="FilterStartDate"
+                                AutomationProperties.Name="Received from date"
+                                Header="Received from"
+                                PlaceholderText="YYYY-MM-DD" />
+
+                            <TextBox
+                                x:Name="EndDateBox"
+                                Grid.Column="3"
+                                AutomationProperties.AutomationId="FilterEndDate"
+                                AutomationProperties.Name="Received to date"
+                                Header="Received to"
+                                PlaceholderText="YYYY-MM-DD" />
+
+                            <CheckBox
+                                x:Name="ExcludeRecoveredCheck"
+                                Grid.Column="4"
+                                Margin="0,0,0,6"
+                                VerticalAlignment="Bottom"
+                                AutomationProperties.AutomationId="FilterExcludeRecovered"
+                                AutomationProperties.Name="Exclude recovered sondes"
+                                Content="Exclude recovered sondes" />
+                        </Grid>
+
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="260" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBox
+                                x:Name="SondeIdPatternBox"
+                                AutomationProperties.AutomationId="FilterSondePattern"
+                                AutomationProperties.Name="Sonde ID pattern"
+                                Header="Sonde ID pattern"
+                                MaxLength="80"
+                                PlaceholderText="Y05*" />
+
+                            <TextBlock
+                                Grid.Column="1"
+                                Margin="0,0,0,4"
+                                VerticalAlignment="Bottom"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Text="Dates are local and inclusive. Wildcards: * any characters, ? one character, # one digit."
+                                TextWrapping="Wrap" />
+                        </Grid>
+                    </StackPanel>
+                </Expander>
+
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock
+                        x:Name="FilterSummaryText"
+                        VerticalAlignment="Center"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="No filter applied."
+                        TextWrapping="Wrap" />
+
+                    <StackPanel
+                        Grid.Column="1"
+                        Orientation="Horizontal"
+                        Spacing="8">
+                        <Button
+                            x:Name="ClearFilterButton"
+                            AutomationProperties.AutomationId="ClearFilterButton"
+                            AutomationProperties.Name="Clear all filters"
+                            Click="ClearFilter_Click"
+                            Content="Clear filter" />
+
+                        <Button
+                            x:Name="ApplyFilterButton"
+                            AutomationProperties.AutomationId="ApplyFilterButton"
+                            AutomationProperties.Name="Apply filters"
+                            Click="ApplyFilter_Click"
+                            Content="Apply"
+                            Style="{StaticResource AccentButtonStyle}" />
+                    </StackPanel>
                 </Grid>
             </StackPanel>
         </Border>
@@ -237,6 +335,7 @@
                         <ColumnDefinition Width="92" />
                         <ColumnDefinition Width="96" />
                         <ColumnDefinition Width="72" />
+                        <ColumnDefinition Width="72" />
                         <ColumnDefinition Width="48" />
                     </Grid.ColumnDefinitions>
 
@@ -245,8 +344,17 @@
                     <TextBlock Grid.Column="2" Style="{StaticResource CaptionTextBlockStyle}" Text="Received" />
                     <TextBlock Grid.Column="3" Style="{StaticResource CaptionTextBlockStyle}" Text="Lat" />
                     <TextBlock Grid.Column="4" Style="{StaticResource CaptionTextBlockStyle}" Text="Lon" />
-                    <TextBlock Grid.Column="5" Style="{StaticResource CaptionTextBlockStyle}" Text="Alt" />
-                    <TextBlock Grid.Column="6" Style="{StaticResource CaptionTextBlockStyle}" Text="Type" />
+                    <TextBlock
+                        x:Name="AltHeaderText"
+                        Grid.Column="5"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="Alt" />
+                    <TextBlock
+                        x:Name="AglHeaderText"
+                        Grid.Column="6"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="AGL" />
+                    <TextBlock Grid.Column="7" Style="{StaticResource CaptionTextBlockStyle}" Text="Type" />
                 </Grid>
 
                 <ListView
@@ -270,6 +378,7 @@
                                     <ColumnDefinition Width="140" />
                                     <ColumnDefinition Width="92" />
                                     <ColumnDefinition Width="96" />
+                                    <ColumnDefinition Width="72" />
                                     <ColumnDefinition Width="72" />
                                     <ColumnDefinition Width="48" />
                                 </Grid.ColumnDefinitions>
@@ -301,6 +410,9 @@
                                     Text="{x:Bind local:DatabasePage.FormatAltitude(Alt), Mode=OneTime}" />
                                 <TextBlock
                                     Grid.Column="6"
+                                    Text="{x:Bind local:DatabasePage.FormatAgl(LosAlt, Alt), Mode=OneTime}" />
+                                <TextBlock
+                                    Grid.Column="7"
                                     Text="{x:Bind Type, Mode=OneTime}"
                                     TextTrimming="CharacterEllipsis"
                                     ToolTipService.ToolTip="{x:Bind Type, Mode=OneTime}" />
