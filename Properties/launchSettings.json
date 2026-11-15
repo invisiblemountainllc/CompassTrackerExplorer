@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "CompassTrackerExplorer (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "CompassTrackerExplorer (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}

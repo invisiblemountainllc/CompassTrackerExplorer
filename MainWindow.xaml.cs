@@ -1,0 +1,270 @@
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using CompassTrackerExplorer.Services;
+using Microsoft.UI;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.Windows.Storage.Pickers;
+using Windows.Graphics;
+
+// To learn more about WinUI, the WinUI project structure,
+// and more about our project templates, see: http://aka.ms/winui-project-info.
+
+namespace CompassTrackerExplorer;
+
+/// <summary>
+/// The application window. Hosts the hamburger menu and a Frame that displays
+/// the import, database, and settings pages.
+/// </summary>
+public sealed partial class MainWindow : Window
+{
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hWnd);
+
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(AppTitleBar);
+
+        AppWindow.SetIcon("Assets/AppIcon.ico");
+
+        // Size the window wide enough for the database filter panel (physical pixels).
+        var hwnd = Win32Interop.GetWindowFromWindowId(AppWindow.Id);
+        var scale = GetDpiForWindow(hwnd) / 96.0;
+        AppWindow.Resize(new SizeInt32((int)(1000 * scale), (int)(720 * scale)));
+
+        // Navigate the root frame to the main page on startup.
+        RootFrame.Navigate(typeof(MainPage));
+    }
+
+    private bool _exportInProgress;
+    private bool _dialogOpen;
+
+    private async void Nav_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
+    {
+        try
+        {
+            if (args.IsSettingsInvoked)
+            {
+                NavigateTo(typeof(SettingsPage));
+                return;
+            }
+
+            switch (args.InvokedItemContainer?.Tag as string)
+            {
+                case "import":
+                    NavigateTo(typeof(MainPage));
+                    break;
+                case "database":
+                    NavigateTo(typeof(DatabasePage));
+                    break;
+                case "export":
+                    await ExportKmlAsync();
+                    break;
+                case "earth":
+                    await OpenGoogleEarthAsync();
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            await ShowMessageAsync("Unexpected error", ex.Message);
+        }
+    }
+
+    private void NavigateTo(Type pageType)
+    {
+        if (RootFrame.CurrentSourcePageType == pageType)
+        {
+            return;
+        }
+
+        if (pageType == typeof(SettingsPage))
+        {
+            RootFrame.Navigate(pageType, null, new SuppressNavigationTransitionInfo());
+        }
+        else
+        {
+            RootFrame.Navigate(pageType);
+        }
+    }
+
+    private void RootFrame_Navigated(object sender, Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
+    {
+        if (e.SourcePageType == typeof(SettingsPage))
+        {
+            Nav.SelectedItem = Nav.SettingsItem;
+            return;
+        }
+
+        var tag = e.SourcePageType == typeof(DatabasePage) ? "database" : "import";
+        foreach (var item in Nav.MenuItems)
+        {
+            if (item is NavigationViewItem navItem && navItem.Tag as string == tag)
+            {
+                Nav.SelectedItem = navItem;
+                return;
+            }
+        }
+    }
+
+    private async Task ExportKmlAsync()
+    {
+        if (_exportInProgress)
+        {
+            return;
+        }
+
+        _exportInProgress = true;
+        var filter = FilterState.Current;
+
+        try
+        {
+            var rows = await App.Database.GetRadiosondeReadingsAsync(int.MaxValue, filter);
+            if (rows.Count == 0)
+            {
+                await ShowMessageAsync(
+                    "Nothing to export",
+                    filter is null
+                        ? "The database has no rows yet. Import a CSV first."
+                        : "No rows match the current distance filter. Widen or clear the filter and try again.");
+                return;
+            }
+
+            if (filter is null && !await ConfirmExportAllAsync(rows.Count))
+            {
+                return;
+            }
+
+            var picker = new FileSavePicker(AppWindow.Id)
+            {
+                Title = "Export radiosonde landings to KML",
+                SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+                SuggestedFileName = $"radiosonde-landings-{DateTime.Now:yyyyMMdd-HHmm}"
+            };
+            picker.FileTypeChoices.Add("KML file", new List<string> { ".kml" });
+
+            var file = await picker.PickSaveFileAsync();
+            if (file is null || string.IsNullOrEmpty(file.Path))
+            {
+                return;
+            }
+
+            var result = KmlExportService.CreateKml(rows, AppSettings.MarkerColor);
+            await File.WriteAllTextAsync(file.Path, result.Kml, new UTF8Encoding(false));
+
+            var message = new StringBuilder();
+            message.Append($"Wrote {result.ExportedRows:N0} placemark{(result.ExportedRows == 1 ? string.Empty : "s")} to {Path.GetFileName(file.Path)}.");
+            message.AppendLine();
+            message.AppendLine();
+            message.Append(filter is null
+                ? "The export contains all stored rows."
+                : $"The export contains only rows within {FormatFilter(filter)}.");
+            if (result.SkippedRows > 0)
+            {
+                message.AppendLine();
+                message.Append($"Skipped {result.SkippedRows:N0} row{(result.SkippedRows == 1 ? string.Empty : "s")} without predicted landing coordinates.");
+            }
+
+            message.AppendLine();
+            message.AppendLine();
+            message.Append("To view it in Google Earth Web, open earth.google.com/web, choose Projects, then Import KML file.");
+
+            await ShowMessageAsync("KML exported", message.ToString());
+        }
+        catch (Exception ex)
+        {
+            await ShowMessageAsync("KML export failed", ex.Message);
+        }
+        finally
+        {
+            _exportInProgress = false;
+        }
+    }
+
+    private async Task<bool> ConfirmExportAllAsync(int rowCount)
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = RootFrame.XamlRoot,
+            Title = "No distance filter applied",
+            Content = new TextBlock
+            {
+                Text = $"No filter is active, so the export will include all {rowCount:N0} stored rows. " +
+                       "Apply a filter on the Database page to export a smaller area.",
+                TextWrapping = TextWrapping.Wrap
+            },
+            PrimaryButtonText = "Export all rows",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary
+        };
+
+        return await ShowDialogAsync(dialog) == ContentDialogResult.Primary;
+    }
+
+    private async Task OpenGoogleEarthAsync()
+    {
+        try
+        {
+            if (!await Windows.System.Launcher.LaunchUriAsync(new Uri("https://earth.google.com/web/")))
+            {
+                await ShowMessageAsync(
+                    "Could not open Google Earth Web",
+                    "Open this address in your browser: https://earth.google.com/web/");
+            }
+        }
+        catch (Exception ex)
+        {
+            await ShowMessageAsync("Could not open Google Earth Web", ex.Message);
+        }
+    }
+
+    private static string FormatFilter(GeoFilter filter) =>
+        $"{AppSettings.FromKilometers(filter.RadiusKilometers):0.##} {AppSettings.UnitsLabel} " +
+        $"of {filter.CenterLatitude:0.#####}, {filter.CenterLongitude:0.#####}";
+
+    private async Task ShowMessageAsync(string title, string message)
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = RootFrame.XamlRoot,
+            Title = title,
+            Content = new TextBlock
+            {
+                Text = message,
+                TextWrapping = TextWrapping.Wrap
+            },
+            CloseButtonText = "OK",
+            DefaultButton = ContentDialogButton.Close
+        };
+
+        await ShowDialogAsync(dialog);
+    }
+
+    private async Task<ContentDialogResult> ShowDialogAsync(ContentDialog dialog)
+    {
+        if (_dialogOpen)
+        {
+            return ContentDialogResult.None;
+        }
+
+        _dialogOpen = true;
+        try
+        {
+            dialog.XamlRoot = RootFrame.XamlRoot;
+            return await dialog.ShowAsync();
+        }
+        catch
+        {
+            return ContentDialogResult.None;
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
+    }
+}

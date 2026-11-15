@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="CompassTrackerExplorer.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <ScrollViewer>
+        <StackPanel Padding="20,52,20,24" Spacing="16">
+            <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Settings" />
+
+            <Border
+                Padding="20"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <StackPanel Spacing="12">
+                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Distance units" />
+                    <TextBlock
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource BodyTextBlockStyle}"
+                        Text="Used for the radius filter on the database page and for distances in the app."
+                        TextWrapping="Wrap" />
+
+                    <RadioButtons x:Name="UnitsSelector" AutomationProperties.Name="Distance units">
+                        <RadioButton
+                            AutomationProperties.AutomationId="DistanceUnitKilometers"
+                            AutomationProperties.Name="Kilometers"
+                            Content="Kilometers (km)" />
+                        <RadioButton
+                            AutomationProperties.AutomationId="DistanceUnitMiles"
+                            AutomationProperties.Name="Miles"
+                            Content="Miles (mi)" />
+                    </RadioButtons>
+                </StackPanel>
+            </Border>
+
+            <Border
+                Padding="20"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <StackPanel Spacing="12">
+                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="KML marker color" />
+                    <TextBlock
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource BodyTextBlockStyle}"
+                        Text="Filtered rows are exported to KML as small round markers in this color."
+                        TextWrapping="Wrap" />
+
+                    <ColorPicker
+                        x:Name="MarkerColorPicker"
+                        AutomationProperties.AutomationId="MarkerColorPicker"
+                        AutomationProperties.Name="KML marker color"
+                        ColorChanged="MarkerColorPicker_ColorChanged"
+                        IsAlphaEnabled="False"
+                        IsAlphaSliderVisible="False"
+                        IsColorChannelTextInputVisible="True"
+                        IsColorPreviewVisible="True"
+                        IsColorSliderVisible="True"
+                        IsHexInputVisible="True" />
+
+                    <TextBlock
+                        x:Name="ColorHexText"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}" />
+                </StackPanel>
+            </Border>
+
+            <Border
+                Padding="20"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <StackPanel Spacing="8">
+                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Filter coordinates" />
+                    <TextBlock
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource BodyTextBlockStyle}"
+                        Text="The CSV file does not record which coordinate system it uses. The app treats the filter latitude and longitude as WGS 84 decimal degrees, the same system used by Google Earth."
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Text="Changes are saved automatically."
+                TextWrapping="Wrap" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="CompassTrackerExplorer.MainPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="using:CompassTrackerExplorer"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <Grid Padding="32,56,32,32" RowSpacing="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Spacing="8">
+            <TextBlock Text="Radiosonde import" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock
+                MaxWidth="640"
+                HorizontalAlignment="Left"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{StaticResource BodyTextBlockStyle}"
+                Text="Choose a comma-separated radiosonde export to load into the local database."
+                TextWrapping="Wrap" />
+        </StackPanel>
+
+        <StackPanel
+            Grid.Row="1"
+            Orientation="Horizontal"
+            Spacing="12">
+            <Button
+                x:Name="ImportButton"
+                AutomationProperties.AutomationId="ImportCsvButton"
+                AutomationProperties.Name="Choose CSV file and import"
+                Click="ImportButton_Click"
+                Style="{StaticResource AccentButtonStyle}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon FontSize="16" Glyph="&#xE8E5;" />
+                    <TextBlock Text="Choose file and import" />
+                </StackPanel>
+            </Button>
+            <ProgressRing
+                x:Name="ImportProgress"
+                Width="20"
+                Height="20"
+                AutomationProperties.Name="Importing"
+                IsActive="False" />
+            <Button
+                Click="ViewDatabaseButton_Click"
+                AutomationProperties.AutomationId="ViewDatabaseButton"
+                AutomationProperties.Name="View database rows">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon FontSize="16" Glyph="&#xE8F1;" />
+                    <TextBlock Text="View DB" />
+                </StackPanel>
+            </Button>
+        </StackPanel>
+
+        <InfoBar
+            x:Name="StatusInfoBar"
+            Grid.Row="2"
+            IsClosable="True"
+            IsOpen="False" />
+
+        <Border
+            Grid.Row="3"
+            Padding="20"
+            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="8">
+            <StackPanel Spacing="4">
+                <TextBlock
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Text="Stored radiosonde rows" />
+                <TextBlock
+                    x:Name="TotalRowsText"
+                    Style="{StaticResource SubtitleTextBlockStyle}"
+                    Text="—" />
+            </StackPanel>
+        </Border>
+
+        <TextBlock
+            x:Name="LastImportText"
+            Grid.Row="4"
+            VerticalAlignment="Bottom"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            Style="{StaticResource CaptionTextBlockStyle}"
+            TextWrapping="Wrap" />
+    </Grid>
+</Page>

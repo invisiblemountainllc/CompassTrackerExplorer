@@ -1,0 +1,135 @@
+using System.Globalization;
+using System.Security;
+using System.Text;
+
+namespace CompassTrackerExplorer.Services;
+
+/// <summary>
+/// Result of generating a KML document.
+/// </summary>
+public sealed record KmlExportResult(string Kml, int ExportedRows, int SkippedRows);
+
+/// <summary>
+/// Builds KML for Google Earth Web from stored radiosonde rows.
+/// </summary>
+public static class KmlExportService
+{
+    private const string MarkerIconUrl = "https://maps.google.com/mapfiles/kml/shapes/placemark_circle.png";
+
+    public static KmlExportResult CreateKml(
+        IReadOnlyList<StoredRadiosondeReading> rows,
+        string markerColorHex)
+    {
+        var exported = 0;
+        var skipped = 0;
+        var builder = new StringBuilder();
+
+        builder.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
+        builder.AppendLine("<kml xmlns=\"http://www.opengis.net/kml/2.2\">");
+        builder.AppendLine("  <Document>");
+        builder.AppendLine("    <name>CompassTrackerExplorer radiosonde landings</name>");
+        builder.AppendLine("    <Style id=\"sondeMarker\">");
+        builder.AppendLine("      <IconStyle>");
+        builder.AppendLine($"        <color>{ToKmlColor(markerColorHex)}</color>");
+        builder.AppendLine("        <scale>0.6</scale>");
+        builder.AppendLine($"        <Icon><href>{MarkerIconUrl}</href></Icon>");
+        builder.AppendLine("        <hotSpot x=\"0.5\" y=\"0.5\" xunits=\"fraction\" yunits=\"fraction\" />");
+        builder.AppendLine("      </IconStyle>");
+        builder.AppendLine("      <LabelStyle><scale>0</scale></LabelStyle>");
+        builder.AppendLine("    </Style>");
+        builder.AppendLine("    <Folder>");
+        builder.AppendLine("      <name>Predicted landing positions</name>");
+
+        foreach (var row in rows)
+        {
+            if (row.Lat is null || row.Lon is null)
+            {
+                skipped++;
+                continue;
+            }
+
+            var name = row.TimeReceived is { } received
+                ? $"{row.RadiosondeId} — {received.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)} UTC"
+                : row.RadiosondeId;
+
+            builder.AppendLine("      <Placemark>");
+            builder.AppendLine($"        <name>{Escape(name)}</name>");
+            builder.AppendLine("        <styleUrl>#sondeMarker</styleUrl>");
+
+            if (row.TimeReceived is { } timestamp)
+            {
+                builder.AppendLine("        <TimeStamp>");
+                builder.AppendLine($"          <when>{timestamp.UtcDateTime.ToString("O", CultureInfo.InvariantCulture)}</when>");
+                builder.AppendLine("        </TimeStamp>");
+            }
+
+            builder.AppendLine("        <ExtendedData>");
+            AppendData(builder, "RadiosondeID", row.RadiosondeId);
+            AppendData(builder, "PredictedLat", FormatNumber(row.Lat));
+            AppendData(builder, "PredictedLon", FormatNumber(row.Lon));
+            AppendData(builder, "PredictedAlt", FormatNumber(row.Alt));
+            AppendData(builder, "LosLat", FormatNumber(row.LosLat));
+            AppendData(builder, "LosLon", FormatNumber(row.LosLon));
+            AppendData(builder, "LosAlt", FormatNumber(row.LosAlt));
+            AppendData(builder, "VelH", FormatNumber(row.VelH));
+            AppendData(builder, "VelV", FormatNumber(row.VelV));
+            AppendData(builder, "Type", row.Type);
+            AppendData(builder, "Recovery", FormatBoolean(row.Recovery));
+
+            if (row.Lat is { } lat && row.Lon is { } lon &&
+                row.LosLat is { } losLat && row.LosLon is { } losLon)
+            {
+                AppendData(builder, "PredictedToLosKm",
+                    GeoMath.DistanceKilometers(lat, lon, losLat, losLon)
+                        .ToString("0.###", CultureInfo.InvariantCulture));
+            }
+
+            builder.AppendLine("        </ExtendedData>");
+            builder.AppendLine("        <Point>");
+            builder.AppendLine("          <altitudeMode>absolute</altitudeMode>");
+            builder.AppendLine(
+                $"          <coordinates>{FormatNumber(row.Lon)},{FormatNumber(row.Lat)},{FormatNumber(row.Alt ?? 0)}</coordinates>");
+            builder.AppendLine("        </Point>");
+            builder.AppendLine("      </Placemark>");
+            exported++;
+        }
+
+        builder.AppendLine("    </Folder>");
+        builder.AppendLine("  </Document>");
+        builder.AppendLine("</kml>");
+
+        return new KmlExportResult(builder.ToString(), exported, skipped);
+    }
+
+    /// <summary>
+    /// Converts #RRGGBB to KML's AABBGGRR color order.
+    /// </summary>
+    public static string ToKmlColor(string hexRgb)
+    {
+        var hex = (hexRgb ?? string.Empty).TrimStart('#');
+        if (hex.Length != 6 || !int.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _))
+        {
+            hex = AppSettings.DefaultMarkerColor.TrimStart('#');
+        }
+
+        var red = hex[..2];
+        var green = hex.Substring(2, 2);
+        var blue = hex.Substring(4, 2);
+        return $"FF{blue}{green}{red}".ToUpperInvariant();
+    }
+
+    private static void AppendData(StringBuilder builder, string name, string? value)
+    {
+        builder.AppendLine($"          <Data name=\"{Escape(name)}\">");
+        builder.AppendLine($"            <value>{Escape(value ?? string.Empty)}</value>");
+        builder.AppendLine("          </Data>");
+    }
+
+    private static string FormatNumber(double? value) =>
+        value?.ToString("R", CultureInfo.InvariantCulture) ?? string.Empty;
+
+    private static string FormatBoolean(bool? value) =>
+        value is null ? string.Empty : value.Value ? "true" : "false";
+
+    private static string Escape(string value) => SecurityElement.Escape(value) ?? string.Empty;
+}

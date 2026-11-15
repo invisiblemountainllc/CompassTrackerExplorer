@@ -1,0 +1,255 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="CompassTrackerExplorer.DatabasePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="using:CompassTrackerExplorer"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:services="using:CompassTrackerExplorer.Services"
+    mc:Ignorable="d">
+
+    <Grid Padding="20,52,20,20" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Button
+                VerticalAlignment="Center"
+                AutomationProperties.AutomationId="DatabaseBackButton"
+                AutomationProperties.Name="Back to import page"
+                Click="BackButton_Click">
+                <FontIcon FontSize="16" Glyph="&#xE72B;" />
+            </Button>
+
+            <TextBlock
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Style="{StaticResource TitleTextBlockStyle}"
+                Text="Database rows" />
+
+            <TextBlock
+                x:Name="CountText"
+                Grid.Column="2"
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{StaticResource CaptionTextBlockStyle}" />
+        </Grid>
+
+        <Border
+            Grid.Row="1"
+            Padding="14"
+            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="8">
+            <StackPanel Spacing="10">
+                <TextBlock
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Text="Filter by predicted landing position. Enter latitude and longitude in decimal degrees (WGS 84)."
+                    TextWrapping="Wrap" />
+
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="120" />
+                        <ColumnDefinition Width="120" />
+                        <ColumnDefinition Width="112" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <NumberBox
+                        x:Name="LatitudeBox"
+                        AutomationProperties.AutomationId="FilterLatitude"
+                        AutomationProperties.Name="Filter latitude"
+                        Header="Latitude"
+                        Maximum="90"
+                        Minimum="-90"
+                        PlaceholderText="43.825"
+                        SmallChange="0.1"
+                        SpinButtonPlacementMode="Hidden" />
+
+                    <NumberBox
+                        x:Name="LongitudeBox"
+                        Grid.Column="1"
+                        AutomationProperties.AutomationId="FilterLongitude"
+                        AutomationProperties.Name="Filter longitude"
+                        Header="Longitude"
+                        Maximum="180"
+                        Minimum="-180"
+                        PlaceholderText="-114.163"
+                        SmallChange="0.1"
+                        SpinButtonPlacementMode="Hidden" />
+
+                    <NumberBox
+                        x:Name="RadiusBox"
+                        Grid.Column="2"
+                        AutomationProperties.AutomationId="FilterRadius"
+                        AutomationProperties.Name="Filter radius"
+                        Header="Radius"
+                        Minimum="0.1"
+                        PlaceholderText="50"
+                        SmallChange="1"
+                        SpinButtonPlacementMode="Hidden" />
+
+                    <TextBlock
+                        x:Name="RadiusUnitText"
+                        Grid.Column="3"
+                        Margin="0,0,0,8"
+                        VerticalAlignment="Bottom"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="km" />
+
+                    <Button
+                        x:Name="ApplyFilterButton"
+                        Grid.Column="4"
+                        VerticalAlignment="Bottom"
+                        AutomationProperties.AutomationId="ApplyFilterButton"
+                        AutomationProperties.Name="Apply distance filter"
+                        Click="ApplyFilter_Click"
+                        Content="Apply"
+                        Style="{StaticResource AccentButtonStyle}" />
+
+                    <Button
+                        x:Name="ClearFilterButton"
+                        Grid.Column="5"
+                        VerticalAlignment="Bottom"
+                        AutomationProperties.AutomationId="ClearFilterButton"
+                        AutomationProperties.Name="Clear distance filter"
+                        Click="ClearFilter_Click"
+                        Content="Clear" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <InfoBar
+            x:Name="StatusInfoBar"
+            Grid.Row="2"
+            IsClosable="True"
+            IsOpen="False" />
+
+        <Border
+            Grid.Row="3"
+            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="8">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!--  Column header (stays visible while the list scrolls)  -->
+                <Grid
+                    Padding="12,8"
+                    Background="{ThemeResource LayerFillColorDefaultBrush}"
+                    ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="44" />
+                        <ColumnDefinition Width="90" />
+                        <ColumnDefinition Width="140" />
+                        <ColumnDefinition Width="92" />
+                        <ColumnDefinition Width="96" />
+                        <ColumnDefinition Width="72" />
+                        <ColumnDefinition Width="48" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Grid.Column="0" Style="{StaticResource CaptionTextBlockStyle}" Text="ID" />
+                    <TextBlock Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" Text="Sonde" />
+                    <TextBlock Grid.Column="2" Style="{StaticResource CaptionTextBlockStyle}" Text="Received" />
+                    <TextBlock Grid.Column="3" Style="{StaticResource CaptionTextBlockStyle}" Text="Lat" />
+                    <TextBlock Grid.Column="4" Style="{StaticResource CaptionTextBlockStyle}" Text="Lon" />
+                    <TextBlock Grid.Column="5" Style="{StaticResource CaptionTextBlockStyle}" Text="Alt" />
+                    <TextBlock Grid.Column="6" Style="{StaticResource CaptionTextBlockStyle}" Text="Type" />
+                </Grid>
+
+                <ListView
+                    x:Name="RowsList"
+                    Grid.Row="1"
+                    AutomationProperties.Name="Stored radiosonde rows"
+                    SelectionMode="None">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="MinHeight" Value="0" />
+                            <Setter Property="Padding" Value="12,5" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="services:StoredRadiosondeReading">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="44" />
+                                    <ColumnDefinition Width="90" />
+                                    <ColumnDefinition Width="140" />
+                                    <ColumnDefinition Width="92" />
+                                    <ColumnDefinition Width="96" />
+                                    <ColumnDefinition Width="72" />
+                                    <ColumnDefinition Width="48" />
+                                </Grid.ColumnDefinitions>
+
+                                <TextBlock
+                                    Grid.Column="0"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Text="{x:Bind Id, Mode=OneTime}" />
+                                <TextBlock
+                                    Grid.Column="1"
+                                    Text="{x:Bind RadiosondeId, Mode=OneTime}"
+                                    TextTrimming="CharacterEllipsis"
+                                    ToolTipService.ToolTip="{x:Bind RadiosondeId, Mode=OneTime}" />
+                                <TextBlock
+                                    Grid.Column="2"
+                                    Text="{x:Bind local:DatabasePage.FormatTime(TimeReceived), Mode=OneTime}"
+                                    ToolTipService.ToolTip="{x:Bind local:DatabasePage.FormatTimeFull(TimeReceived), Mode=OneTime}" />
+                                <TextBlock
+                                    Grid.Column="3"
+                                    Text="{x:Bind local:DatabasePage.FormatCoordinate(Lat), Mode=OneTime}"
+                                    ToolTipService.ToolTip="{x:Bind local:DatabasePage.FormatCoordinateFull(Lat), Mode=OneTime}" />
+                                <TextBlock
+                                    Grid.Column="4"
+                                    Text="{x:Bind local:DatabasePage.FormatCoordinate(Lon), Mode=OneTime}"
+                                    ToolTipService.ToolTip="{x:Bind local:DatabasePage.FormatCoordinateFull(Lon), Mode=OneTime}" />
+                                <TextBlock
+                                    Grid.Column="5"
+                                    Text="{x:Bind local:DatabasePage.FormatAltitude(Alt), Mode=OneTime}" />
+                                <TextBlock
+                                    Grid.Column="6"
+                                    Text="{x:Bind Type, Mode=OneTime}"
+                                    TextTrimming="CharacterEllipsis"
+                                    ToolTipService.ToolTip="{x:Bind Type, Mode=OneTime}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+
+                <TextBlock
+                    x:Name="EmptyText"
+                    Grid.Row="1"
+                    Margin="24"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource BodyTextBlockStyle}"
+                    Text="No rows stored yet. Import a CSV first."
+                    TextAlignment="Center"
+                    TextWrapping="Wrap"
+                    Visibility="Collapsed" />
+            </Grid>
+        </Border>
+    </Grid>
+</Page>
