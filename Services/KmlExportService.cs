@@ -18,10 +18,12 @@ public static class KmlExportService
 
     public static KmlExportResult CreateKml(
         IReadOnlyList<StoredRadiosondeReading> rows,
-        string markerColorHex)
+        string markerColorHex,
+        GeofenceFilter? geofence = null)
     {
         var exported = 0;
         var skipped = 0;
+        var includeGeofence = geofence is { Vertices.Count: >= 3 };
         var builder = new StringBuilder();
 
         builder.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
@@ -37,6 +39,20 @@ public static class KmlExportService
         builder.AppendLine("      </IconStyle>");
         builder.AppendLine("      <LabelStyle><scale>0</scale></LabelStyle>");
         builder.AppendLine("    </Style>");
+
+        if (includeGeofence)
+        {
+            builder.AppendLine("    <Style id=\"geofenceOutline\">");
+            builder.AppendLine("      <LineStyle>");
+            builder.AppendLine($"        <color>{ToKmlColor(markerColorHex)}</color>");
+            builder.AppendLine("        <width>2</width>");
+            builder.AppendLine("      </LineStyle>");
+            builder.AppendLine("      <PolyStyle>");
+            builder.AppendLine($"        <color>{ToTranslucentKmlColor(markerColorHex)}</color>");
+            builder.AppendLine("      </PolyStyle>");
+            builder.AppendLine("    </Style>");
+        }
+
         builder.AppendLine("    <Folder>");
         builder.AppendLine("      <name>Predicted landing positions</name>");
 
@@ -95,6 +111,45 @@ public static class KmlExportService
         }
 
         builder.AppendLine("    </Folder>");
+
+        if (includeGeofence)
+        {
+            builder.AppendLine("    <Folder>");
+            builder.AppendLine("      <name>Geofence boundary</name>");
+            builder.AppendLine("      <Placemark>");
+            builder.AppendLine($"        <name>{Escape(geofence!.Name)}</name>");
+            builder.AppendLine("        <styleUrl>#geofenceOutline</styleUrl>");
+            builder.AppendLine("        <Polygon>");
+            builder.AppendLine("          <tessellate>1</tessellate>");
+            builder.AppendLine("          <altitudeMode>clampToGround</altitudeMode>");
+            builder.AppendLine("          <outerBoundaryIs>");
+            builder.AppendLine("            <LinearRing>");
+            builder.AppendLine("              <coordinates>");
+
+            var ring = new StringBuilder();
+            foreach (var vertex in geofence.Vertices)
+            {
+                ring.Append(FormatNumber(vertex.Longitude));
+                ring.Append(',');
+                ring.Append(FormatNumber(vertex.Latitude));
+                ring.Append(",0 ");
+            }
+
+            // KML rings must close: repeat the first vertex.
+            ring.Append(FormatNumber(geofence.Vertices[0].Longitude));
+            ring.Append(',');
+            ring.Append(FormatNumber(geofence.Vertices[0].Latitude));
+            ring.Append(",0");
+
+            builder.AppendLine($"                {ring}");
+            builder.AppendLine("              </coordinates>");
+            builder.AppendLine("            </LinearRing>");
+            builder.AppendLine("          </outerBoundaryIs>");
+            builder.AppendLine("        </Polygon>");
+            builder.AppendLine("      </Placemark>");
+            builder.AppendLine("    </Folder>");
+        }
+
         builder.AppendLine("  </Document>");
         builder.AppendLine("</kml>");
 
@@ -117,6 +172,12 @@ public static class KmlExportService
         var blue = hex.Substring(4, 2);
         return $"FF{blue}{green}{red}".ToUpperInvariant();
     }
+
+    /// <summary>
+    /// Same color with a translucent alpha, used for the geofence fill.
+    /// </summary>
+    public static string ToTranslucentKmlColor(string hexRgb) =>
+        $"33{ToKmlColor(hexRgb)[2..]}";
 
     private static void AppendData(StringBuilder builder, string name, string? value)
     {

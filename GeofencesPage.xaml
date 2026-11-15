@@ -1,0 +1,323 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="CompassTrackerExplorer.GeofencesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="using:CompassTrackerExplorer"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:services="using:CompassTrackerExplorer.Services"
+    mc:Ignorable="d">
+
+    <Grid Padding="20,52,20,20" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Button
+                VerticalAlignment="Center"
+                AutomationProperties.AutomationId="GeofencesBackButton"
+                AutomationProperties.Name="Back to previous page"
+                Click="BackButton_Click">
+                <FontIcon FontSize="16" Glyph="&#xE72B;" />
+            </Button>
+
+            <TextBlock
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Style="{StaticResource TitleTextBlockStyle}"
+                Text="Geofences" />
+
+            <TextBlock
+                x:Name="CountText"
+                Grid.Column="2"
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{StaticResource CaptionTextBlockStyle}" />
+        </Grid>
+
+        <InfoBar
+            x:Name="StatusInfoBar"
+            Grid.Row="1"
+            IsClosable="True"
+            IsOpen="False" />
+
+        <Grid Grid.Row="2" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="280" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border
+                Padding="14"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <Grid RowSpacing="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Spacing="2">
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Saved geofences" />
+                        <TextBlock
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="Select one to edit, or create a new one."
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <ListView
+                        x:Name="GeofencesList"
+                        Grid.Row="1"
+                        AutomationProperties.AutomationId="GeofencesList"
+                        AutomationProperties.Name="Saved geofences"
+                        SelectionChanged="GeofencesList_SelectionChanged"
+                        SelectionMode="Single">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="services:GeofenceSummary">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="{x:Bind Name, Mode=OneTime}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Text="{x:Bind local:GeofencesPage.FormatVertexCount(VertexCount), Mode=OneTime}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+
+                    <TextBlock
+                        x:Name="NoGeofencesText"
+                        Grid.Row="1"
+                        Margin="4"
+                        VerticalAlignment="Top"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="No geofences saved yet."
+                        TextWrapping="Wrap"
+                        Visibility="Collapsed" />
+
+                    <Button
+                        x:Name="NewGeofenceButton"
+                        Grid.Row="2"
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.AutomationId="NewGeofenceButton"
+                        AutomationProperties.Name="Create a new geofence"
+                        Click="NewGeofence_Click"
+                        Content="New geofence" />
+                </Grid>
+            </Border>
+
+            <Border
+                Grid.Column="1"
+                Padding="14"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <Grid RowSpacing="8">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <TextBox
+                        x:Name="NameBox"
+                        AutomationProperties.AutomationId="GeofenceNameBox"
+                        AutomationProperties.Name="Geofence name"
+                        Header="Name"
+                        MaxLength="80"
+                        PlaceholderText="Home recovery zone" />
+
+                    <StackPanel
+                        Grid.Row="1"
+                        Orientation="Horizontal"
+                        Spacing="8">
+                        <Button
+                            x:Name="SaveGeofenceButton"
+                            AutomationProperties.AutomationId="SaveGeofenceButton"
+                            AutomationProperties.Name="Save geofence"
+                            Click="SaveGeofence_Click"
+                            Content="Save"
+                            Style="{StaticResource AccentButtonStyle}" />
+
+                        <Button
+                            x:Name="DeleteGeofenceButton"
+                            AutomationProperties.AutomationId="DeleteGeofenceButton"
+                            AutomationProperties.Name="Delete geofence"
+                            Click="DeleteGeofence_Click"
+                            Content="Delete"
+                            IsEnabled="False" />
+
+                        <Button
+                            x:Name="ApplyGeofenceFilterButton"
+                            AutomationProperties.AutomationId="UseGeofenceFilterButton"
+                            AutomationProperties.Name="Save and filter the database by this geofence"
+                            Click="ApplyGeofenceFilter_Click"
+                            Content="Use as filter" />
+                    </StackPanel>
+
+                    <TextBlock
+                        Grid.Row="2"
+                        Margin="0,4,0,0"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="Paste vertices as latitude, longitude — one pair per line. Blank lines and lines starting with # are ignored."
+                        TextWrapping="Wrap" />
+
+                    <TextBox
+                        x:Name="PasteBox"
+                        Grid.Row="3"
+                        Height="88"
+                        AcceptsReturn="True"
+                        AutomationProperties.AutomationId="GeofencePasteBox"
+                        AutomationProperties.Name="Paste geofence vertices"
+                        FontFamily="Consolas"
+                        PlaceholderText="44.1234, -114.5678&#x0a;44.2000, -114.4000&#x0a;44.0500, -114.4200"
+                        TextWrapping="NoWrap" />
+
+                    <Button
+                        Grid.Row="4"
+                        HorizontalAlignment="Left"
+                        AutomationProperties.AutomationId="ParseVerticesButton"
+                        AutomationProperties.Name="Parse pasted vertices"
+                        Click="ParseVertices_Click"
+                        Content="Parse and replace vertices" />
+
+                    <Grid
+                        Grid.Row="5"
+                        Margin="0,4,0,0"
+                        ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="150" />
+                            <ColumnDefinition Width="150" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock
+                            VerticalAlignment="Bottom"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="Latitude" />
+                        <TextBlock
+                            Grid.Column="1"
+                            VerticalAlignment="Bottom"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="Longitude" />
+
+                        <Button
+                            Grid.Column="3"
+                            AutomationProperties.AutomationId="AddVertexButton"
+                            AutomationProperties.Name="Add a vertex"
+                            Click="AddVertex_Click"
+                            Content="Add vertex" />
+                    </Grid>
+
+                    <ListView
+                        x:Name="VerticesList"
+                        Grid.Row="6"
+                        AutomationProperties.AutomationId="VerticesList"
+                        AutomationProperties.Name="Geofence vertices"
+                        SelectionMode="None">
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="MinHeight" Value="0" />
+                                <Setter Property="Padding" Value="0,2" />
+                            </Style>
+                        </ListView.ItemContainerStyle>
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="local:GeofenceVertexRow">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <NumberBox
+                                        AutomationProperties.Name="Vertex latitude"
+                                        Maximum="90"
+                                        Minimum="-90"
+                                        PlaceholderText="Latitude"
+                                        SmallChange="0.001"
+                                        SpinButtonPlacementMode="Hidden"
+                                        Value="{x:Bind Latitude, Mode=TwoWay}" />
+
+                                    <NumberBox
+                                        Grid.Column="1"
+                                        AutomationProperties.Name="Vertex longitude"
+                                        Maximum="180"
+                                        Minimum="-180"
+                                        PlaceholderText="Longitude"
+                                        SmallChange="0.001"
+                                        SpinButtonPlacementMode="Hidden"
+                                        Value="{x:Bind Longitude, Mode=TwoWay}" />
+
+                                    <Button
+                                        Grid.Column="3"
+                                        Padding="8"
+                                        AutomationProperties.Name="Move vertex up"
+                                        Click="MoveVertexUp_Click"
+                                        ToolTipService.ToolTip="Move up">
+                                        <FontIcon FontSize="12" Glyph="&#xE74A;" />
+                                    </Button>
+
+                                    <Button
+                                        Grid.Column="4"
+                                        Padding="8"
+                                        AutomationProperties.Name="Move vertex down"
+                                        Click="MoveVertexDown_Click"
+                                        ToolTipService.ToolTip="Move down">
+                                        <FontIcon FontSize="12" Glyph="&#xE74B;" />
+                                    </Button>
+
+                                    <Button
+                                        Grid.Column="5"
+                                        Padding="8"
+                                        AutomationProperties.Name="Delete vertex"
+                                        Click="DeleteVertex_Click"
+                                        ToolTipService.ToolTip="Delete vertex">
+                                        <FontIcon FontSize="12" Glyph="&#xE74D;" />
+                                    </Button>
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+
+                    <TextBlock
+                        x:Name="VertexSummaryText"
+                        Grid.Row="7"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="No vertices yet."
+                        TextWrapping="Wrap" />
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Page>

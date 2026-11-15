@@ -7,17 +7,21 @@ namespace CompassTrackerExplorer;
 
 /// <summary>
 /// Shows the stored radiosonde rows in a scrollable list and filters them by
-/// distance from a user-entered predicted landing position.
+/// distance from a position or by a saved geofence (predicted landing position).
 /// </summary>
 public sealed partial class DatabasePage : Page
 {
     private const int MaxRows = 1000;
+
+    private readonly bool _initialized;
+    private IReadOnlyList<GeofenceSummary> _geofences = [];
 
     public DatabasePage()
     {
         InitializeComponent();
         RadiusUnitText.Text = AppSettings.UnitsLabel;
         Loaded += DatabasePage_Loaded;
+        _initialized = true;
     }
 
     // x:Bind formatters for the row template.
@@ -38,14 +42,28 @@ public sealed partial class DatabasePage : Page
 
     private async void DatabasePage_Loaded(object sender, RoutedEventArgs e)
     {
+        await LoadGeofencesAsync();
+
         var filter = FilterState.Current;
-        if (filter is not null)
+
+        if (filter is GeofenceFilter geofence)
         {
-            LatitudeBox.Value = filter.CenterLatitude;
-            LongitudeBox.Value = filter.CenterLongitude;
-            RadiusBox.Value = AppSettings.FromKilometers(filter.RadiusKilometers);
+            GeofenceModeRadio.IsChecked = true;
+            SelectGeofence(geofence.Id);
+        }
+        else
+        {
+            RadiusModeRadio.IsChecked = true;
+
+            if (filter is RadiusFilter radius)
+            {
+                LatitudeBox.Value = radius.CenterLatitude;
+                LongitudeBox.Value = radius.CenterLongitude;
+                RadiusBox.Value = AppSettings.FromKilometers(radius.RadiusKilometers);
+            }
         }
 
+        UpdateModePanels();
         await LoadAsync(filter);
     }
 
@@ -62,17 +80,104 @@ public sealed partial class DatabasePage : Page
         await LoadAsync(filter);
     }
 
+    private async void ApplyGeofence_Click(object sender, RoutedEventArgs e)
+    {
+        if (GeofenceCombo.SelectedItem is not GeofenceSummary summary)
+        {
+            ShowStatus(InfoBarSeverity.Warning, "Choose a geofence", "Select a saved geofence, or use Manage... to create one.");
+            return;
+        }
+
+        try
+        {
+            var filter = await App.Database.GetGeofenceAsync(summary.Id);
+            if (filter is null)
+            {
+                ShowStatus(InfoBarSeverity.Warning, "Geofence not found", "That geofence was deleted. Choose another one.");
+                await LoadGeofencesAsync();
+                return;
+            }
+
+            FilterState.Current = filter;
+            StatusInfoBar.IsOpen = false;
+            await LoadAsync(filter);
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(InfoBarSeverity.Error, "Could not apply geofence", ex.Message);
+        }
+    }
+
+    private void ManageGeofences_Click(object sender, RoutedEventArgs e)
+    {
+        Frame.Navigate(typeof(GeofencesPage));
+    }
+
     private async void ClearFilter_Click(object sender, RoutedEventArgs e)
     {
         FilterState.Current = null;
         LatitudeBox.Value = double.NaN;
         LongitudeBox.Value = double.NaN;
         RadiusBox.Value = double.NaN;
+        GeofenceCombo.SelectedItem = null;
         StatusInfoBar.IsOpen = false;
+        UpdateGeofenceInfo();
         await LoadAsync(null);
     }
 
-    private bool TryCreateFilter(out GeoFilter filter, out string error)
+    private void FilterMode_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_initialized)
+        {
+            UpdateModePanels();
+        }
+    }
+
+    private void GeofenceCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        UpdateGeofenceInfo();
+    }
+
+    private void UpdateModePanels()
+    {
+        var radiusMode = RadiusModeRadio.IsChecked != false;
+        RadiusPanel.Visibility = radiusMode ? Visibility.Visible : Visibility.Collapsed;
+        GeofencePanel.Visibility = radiusMode ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void UpdateGeofenceInfo()
+    {
+        if (_geofences.Count == 0)
+        {
+            GeofenceInfoText.Text = "No geofences saved yet. Use Manage... to create one.";
+            return;
+        }
+
+        GeofenceInfoText.Text = GeofenceCombo.SelectedItem is GeofenceSummary summary
+            ? $"{summary.VertexCount:N0} vertices"
+            : $"{_geofences.Count:N0} saved";
+    }
+
+    private async Task LoadGeofencesAsync()
+    {
+        try
+        {
+            _geofences = await App.Database.GetGeofencesAsync();
+            GeofenceCombo.ItemsSource = _geofences;
+            UpdateGeofenceInfo();
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(InfoBarSeverity.Error, "Could not load geofences", ex.Message);
+        }
+    }
+
+    private void SelectGeofence(long id)
+    {
+        GeofenceCombo.SelectedItem = _geofences.FirstOrDefault(summary => summary.Id == id);
+    }
+
+    private bool TryCreateFilter(out RadiusFilter filter, out string error)
     {
         filter = null!;
 
@@ -97,12 +202,12 @@ public sealed partial class DatabasePage : Page
             return false;
         }
 
-        filter = new GeoFilter(latitude, longitude, AppSettings.ToKilometers(radius));
+        filter = new RadiusFilter(latitude, longitude, AppSettings.ToKilometers(radius));
         error = string.Empty;
         return true;
     }
 
-    private async Task LoadAsync(GeoFilter? filter)
+    private async Task LoadAsync(SpatialFilter? filter)
     {
         try
         {
@@ -126,11 +231,10 @@ public sealed partial class DatabasePage : Page
             }
             else
             {
-                var radius = AppSettings.FromKilometers(filter.RadiusKilometers);
-                var radiusText = $"{radius:0.##} {AppSettings.UnitsLabel}";
+                var description = filter.Describe();
                 CountText.Text = truncated
-                    ? $"{MaxRows:N0}+ matching within {radiusText}"
-                    : $"{rows.Count:N0} of {total:N0} within {radiusText}";
+                    ? $"{MaxRows:N0}+ matching {description}"
+                    : $"{rows.Count:N0} of {total:N0} {description}";
             }
         }
         catch (Exception ex)

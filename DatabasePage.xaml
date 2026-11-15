@@ -57,15 +57,48 @@
                 <TextBlock
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Style="{StaticResource CaptionTextBlockStyle}"
-                    Text="Filter by predicted landing position. Enter latitude and longitude in decimal degrees (WGS 84)."
+                    Text="Filter by predicted landing position. Coordinates are WGS 84 decimal degrees."
                     TextWrapping="Wrap" />
 
-                <Grid ColumnSpacing="10">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <RadioButton
+                        x:Name="RadiusModeRadio"
+                        AutomationProperties.AutomationId="FilterModeRadius"
+                        AutomationProperties.Name="Radius filter mode"
+                        Checked="FilterMode_Changed"
+                        Content="Radius"
+                        GroupName="FilterMode" />
+
+                    <RadioButton
+                        x:Name="GeofenceModeRadio"
+                        Grid.Column="1"
+                        AutomationProperties.AutomationId="FilterModeGeofence"
+                        AutomationProperties.Name="Geofence filter mode"
+                        Checked="FilterMode_Changed"
+                        Content="Geofence"
+                        GroupName="FilterMode" />
+
+                    <Button
+                        x:Name="ClearFilterButton"
+                        Grid.Column="3"
+                        AutomationProperties.AutomationId="ClearFilterButton"
+                        AutomationProperties.Name="Clear distance or geofence filter"
+                        Click="ClearFilter_Click"
+                        Content="Clear filter" />
+                </Grid>
+
+                <Grid x:Name="RadiusPanel" ColumnSpacing="10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="120" />
                         <ColumnDefinition Width="120" />
                         <ColumnDefinition Width="112" />
-                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
@@ -122,15 +155,54 @@
                         Click="ApplyFilter_Click"
                         Content="Apply"
                         Style="{StaticResource AccentButtonStyle}" />
+                </Grid>
+
+                <Grid
+                    x:Name="GeofencePanel"
+                    ColumnSpacing="10"
+                    Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="320" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <ComboBox
+                        x:Name="GeofenceCombo"
+                        AutomationProperties.AutomationId="GeofenceCombo"
+                        AutomationProperties.Name="Saved geofence"
+                        DisplayMemberPath="Name"
+                        Header="Saved geofence"
+                        PlaceholderText="No geofence selected"
+                        SelectionChanged="GeofenceCombo_SelectionChanged" />
+
+                    <TextBlock
+                        x:Name="GeofenceInfoText"
+                        Grid.Column="1"
+                        Margin="0,0,0,8"
+                        VerticalAlignment="Bottom"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        TextWrapping="Wrap" />
 
                     <Button
-                        x:Name="ClearFilterButton"
-                        Grid.Column="5"
+                        x:Name="ApplyGeofenceButton"
+                        Grid.Column="2"
                         VerticalAlignment="Bottom"
-                        AutomationProperties.AutomationId="ClearFilterButton"
-                        AutomationProperties.Name="Clear distance filter"
-                        Click="ClearFilter_Click"
-                        Content="Clear" />
+                        AutomationProperties.AutomationId="ApplyGeofenceButton"
+                        AutomationProperties.Name="Apply geofence filter"
+                        Click="ApplyGeofence_Click"
+                        Content="Apply"
+                        Style="{StaticResource AccentButtonStyle}" />
+
+                    <Button
+                        Grid.Column="3"
+                        VerticalAlignment="Bottom"
+                        AutomationProperties.AutomationId="ManageGeofencesButton"
+                        AutomationProperties.Name="Manage geofences"
+                        Click="ManageGeofences_Click"
+                        Content="Manage..." />
                 </Grid>
             </StackPanel>
         </Border>

@@ -62,6 +62,9 @@ public sealed partial class MainWindow : Window
                 case "database":
                     NavigateTo(typeof(DatabasePage));
                     break;
+                case "geofences":
+                    NavigateTo(typeof(GeofencesPage));
+                    break;
                 case "export":
                     await ExportKmlAsync();
                     break;
@@ -101,7 +104,9 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var tag = e.SourcePageType == typeof(DatabasePage) ? "database" : "import";
+        var tag = e.SourcePageType == typeof(DatabasePage) ? "database"
+            : e.SourcePageType == typeof(GeofencesPage) ? "geofences"
+            : "import";
         foreach (var item in Nav.MenuItems)
         {
             if (item is NavigationViewItem navItem && navItem.Tag as string == tag)
@@ -131,7 +136,7 @@ public sealed partial class MainWindow : Window
                     "Nothing to export",
                     filter is null
                         ? "The database has no rows yet. Import a CSV first."
-                        : "No rows match the current distance filter. Widen or clear the filter and try again.");
+                        : $"No rows match the current filter ({filter.Describe()}). Widen or clear the filter and try again.");
                 return;
             }
 
@@ -154,7 +159,7 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            var result = KmlExportService.CreateKml(rows, AppSettings.MarkerColor);
+            var result = KmlExportService.CreateKml(rows, AppSettings.MarkerColor, filter as GeofenceFilter);
             await File.WriteAllTextAsync(file.Path, result.Kml, new UTF8Encoding(false));
 
             var message = new StringBuilder();
@@ -163,7 +168,12 @@ public sealed partial class MainWindow : Window
             message.AppendLine();
             message.Append(filter is null
                 ? "The export contains all stored rows."
-                : $"The export contains only rows within {FormatFilter(filter)}.");
+                : $"The export contains only rows {filter.Describe()}.");
+            if (filter is GeofenceFilter)
+            {
+                message.AppendLine();
+                message.Append("The geofence outline is included so you can see the boundary.");
+            }
             if (result.SkippedRows > 0)
             {
                 message.AppendLine();
@@ -222,10 +232,6 @@ public sealed partial class MainWindow : Window
             await ShowMessageAsync("Could not open Google Earth Web", ex.Message);
         }
     }
-
-    private static string FormatFilter(GeoFilter filter) =>
-        $"{AppSettings.FromKilometers(filter.RadiusKilometers):0.##} {AppSettings.UnitsLabel} " +
-        $"of {filter.CenterLatitude:0.#####}, {filter.CenterLongitude:0.#####}";
 
     private async Task ShowMessageAsync(string title, string message)
     {

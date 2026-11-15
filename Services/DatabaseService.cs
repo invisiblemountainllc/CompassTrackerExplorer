@@ -75,6 +75,24 @@ public sealed class DatabaseService
 
             CREATE INDEX IF NOT EXISTS IX_RadiosondeReadings_TimeReceived
                 ON RadiosondeReadings (TimeReceived);
+
+            CREATE TABLE IF NOT EXISTS Geofences (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                Name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                CreatedAtUtc TEXT NOT NULL,
+                UpdatedAtUtc TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS GeofenceVertices (
+                GeofenceId INTEGER NOT NULL REFERENCES Geofences (Id) ON DELETE CASCADE,
+                Sequence INTEGER NOT NULL,
+                Lat REAL NOT NULL,
+                Lon REAL NOT NULL,
+                PRIMARY KEY (GeofenceId, Sequence)
+            );
+
+            CREATE INDEX IF NOT EXISTS IX_GeofenceVertices_GeofenceId
+                ON GeofenceVertices (GeofenceId);
             """;
 
         await command.ExecuteNonQueryAsync();
@@ -233,7 +251,7 @@ public sealed class DatabaseService
     /// </summary>
     public async Task<IReadOnlyList<StoredRadiosondeReading>> GetRadiosondeReadingsAsync(
         int limit = 1000,
-        GeoFilter? filter = null)
+        SpatialFilter? filter = null)
     {
         await using var connection = await OpenConnectionAsync();
 
@@ -253,7 +271,7 @@ public sealed class DatabaseService
         }
         else
         {
-            var bounds = GeoMath.GetBoundingBox(filter);
+            var bounds = filter.GetBounds();
             command.CommandText =
                 """
                 SELECT Id, RadiosondeId, Recovery, Lat, Lon, Alt, TimeReceived,
@@ -286,13 +304,199 @@ public sealed class DatabaseService
 
         return readings
             .Where(row => row.Lat is { } lat && row.Lon is { } lon
-                && GeoMath.DistanceKilometers(
-                    filter.CenterLatitude,
-                    filter.CenterLongitude,
-                    lat,
-                    lon) <= filter.RadiusKilometers)
+                && filter.Contains(lat, lon))
             .Take(limit)
             .ToList();
+    }
+
+    /// <summary>
+    /// Returns all saved geofences ordered by name, with their vertex counts.
+    /// </summary>
+    public async Task<IReadOnlyList<GeofenceSummary>> GetGeofencesAsync()
+    {
+        await using var connection = await OpenConnectionAsync();
+
+        var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            SELECT g.Id, g.Name, g.UpdatedAtUtc, COUNT(v.Sequence)
+            FROM Geofences g
+            LEFT JOIN GeofenceVertices v ON v.GeofenceId = g.Id
+            GROUP BY g.Id, g.Name, g.UpdatedAtUtc
+            ORDER BY g.Name COLLATE NOCASE;
+            """;
+
+        var summaries = new List<GeofenceSummary>();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            summaries.Add(new GeofenceSummary(
+                reader.GetInt64(0),
+                reader.GetString(1),
+                (int)reader.GetInt64(3),
+                DateTimeOffset.Parse(
+                    reader.GetString(2),
+                    null,
+                    System.Globalization.DateTimeStyles.RoundtripKind)));
+        }
+
+        return summaries;
+    }
+
+    /// <summary>
+    /// Loads one geofence with its vertices in order, or null when it no longer exists.
+    /// </summary>
+    public async Task<GeofenceFilter?> GetGeofenceAsync(long id)
+    {
+        await using var connection = await OpenConnectionAsync();
+
+        var nameCommand = connection.CreateCommand();
+        nameCommand.CommandText = "SELECT Name FROM Geofences WHERE Id = $id;";
+        nameCommand.Parameters.AddWithValue("$id", id);
+
+        var name = await nameCommand.ExecuteScalarAsync() as string;
+        if (name is null)
+        {
+            return null;
+        }
+
+        var vertexCommand = connection.CreateCommand();
+        vertexCommand.CommandText =
+            """
+            SELECT Lat, Lon
+            FROM GeofenceVertices
+            WHERE GeofenceId = $id
+            ORDER BY Sequence;
+            """;
+        vertexCommand.Parameters.AddWithValue("$id", id);
+
+        var vertices = new List<GeoPoint>();
+        await using var reader = await vertexCommand.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            vertices.Add(new GeoPoint(reader.GetDouble(0), reader.GetDouble(1)));
+        }
+
+        return new GeofenceFilter(id, name, vertices);
+    }
+
+    /// <summary>
+    /// Inserts a new geofence or replaces an existing one, including its vertices,
+    /// in a single transaction. Returns the geofence id.
+    /// </summary>
+    /// <exception cref="GeofenceNameConflictException">
+    /// Another geofence already uses the same name (case-insensitive).
+    /// </exception>
+    public async Task<long> SaveGeofenceAsync(
+        string name,
+        IReadOnlyList<GeoPoint> vertices,
+        long? id = null)
+    {
+        await using var connection = await OpenConnectionAsync();
+        using var transaction = connection.BeginTransaction();
+
+        var duplicateCommand = connection.CreateCommand();
+        duplicateCommand.Transaction = transaction;
+        duplicateCommand.CommandText = id is null
+            ? "SELECT COUNT(*) FROM Geofences WHERE Name = $name COLLATE NOCASE;"
+            : "SELECT COUNT(*) FROM Geofences WHERE Name = $name COLLATE NOCASE AND Id <> $id;";
+        duplicateCommand.Parameters.AddWithValue("$name", name);
+        if (id is not null)
+        {
+            duplicateCommand.Parameters.AddWithValue("$id", id.Value);
+        }
+
+        var duplicateCount = (long)(await duplicateCommand.ExecuteScalarAsync() ?? 0L);
+        if (duplicateCount > 0)
+        {
+            throw new GeofenceNameConflictException(
+                $"A geofence named \"{name}\" already exists. Choose another name.");
+        }
+
+        var now = DateTimeOffset.UtcNow.ToString("O");
+        long geofenceId;
+
+        if (id is null)
+        {
+            var insertCommand = connection.CreateCommand();
+            insertCommand.Transaction = transaction;
+            insertCommand.CommandText =
+                """
+                INSERT INTO Geofences (Name, CreatedAtUtc, UpdatedAtUtc)
+                VALUES ($name, $now, $now);
+
+                SELECT last_insert_rowid();
+                """;
+            insertCommand.Parameters.AddWithValue("$name", name);
+            insertCommand.Parameters.AddWithValue("$now", now);
+
+            geofenceId = (long)(await insertCommand.ExecuteScalarAsync() ?? 0L);
+        }
+        else
+        {
+            geofenceId = id.Value;
+
+            var updateCommand = connection.CreateCommand();
+            updateCommand.Transaction = transaction;
+            updateCommand.CommandText =
+                """
+                UPDATE Geofences
+                SET Name = $name, UpdatedAtUtc = $now
+                WHERE Id = $id;
+                """;
+            updateCommand.Parameters.AddWithValue("$name", name);
+            updateCommand.Parameters.AddWithValue("$now", now);
+            updateCommand.Parameters.AddWithValue("$id", geofenceId);
+
+            if (await updateCommand.ExecuteNonQueryAsync() == 0)
+            {
+                throw new KeyNotFoundException($"Geofence {geofenceId} no longer exists.");
+            }
+
+            var deleteCommand = connection.CreateCommand();
+            deleteCommand.Transaction = transaction;
+            deleteCommand.CommandText = "DELETE FROM GeofenceVertices WHERE GeofenceId = $id;";
+            deleteCommand.Parameters.AddWithValue("$id", geofenceId);
+            await deleteCommand.ExecuteNonQueryAsync();
+        }
+
+        var vertexCommand = connection.CreateCommand();
+        vertexCommand.Transaction = transaction;
+        vertexCommand.CommandText =
+            """
+            INSERT INTO GeofenceVertices (GeofenceId, Sequence, Lat, Lon)
+            VALUES ($id, $sequence, $lat, $lon);
+            """;
+        vertexCommand.Parameters.AddWithValue("$id", geofenceId);
+
+        var sequenceParameter = vertexCommand.Parameters.Add("$sequence", SqliteType.Integer);
+        var latParameter = vertexCommand.Parameters.Add("$lat", SqliteType.Real);
+        var lonParameter = vertexCommand.Parameters.Add("$lon", SqliteType.Real);
+
+        for (var i = 0; i < vertices.Count; i++)
+        {
+            sequenceParameter.Value = i;
+            latParameter.Value = vertices[i].Latitude;
+            lonParameter.Value = vertices[i].Longitude;
+            await vertexCommand.ExecuteNonQueryAsync();
+        }
+
+        transaction.Commit();
+        return geofenceId;
+    }
+
+    /// <summary>
+    /// Deletes a geofence and its vertices. Returns false when it was already gone.
+    /// </summary>
+    public async Task<bool> DeleteGeofenceAsync(long id)
+    {
+        await using var connection = await OpenConnectionAsync();
+
+        var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM Geofences WHERE Id = $id;";
+        command.Parameters.AddWithValue("$id", id);
+
+        return await command.ExecuteNonQueryAsync() > 0;
     }
 
     private static StoredRadiosondeReading ReadStoredRow(SqliteDataReader reader) =>
@@ -381,3 +585,17 @@ public sealed record StoredRadiosondeReading(
     string? Type,
     bool Favorites,
     bool MarkDelete);
+
+/// <summary>
+/// A saved geofence without its vertices, used for pickers and lists.
+/// </summary>
+public sealed record GeofenceSummary(
+    long Id,
+    string Name,
+    int VertexCount,
+    DateTimeOffset UpdatedAtUtc);
+
+/// <summary>
+/// Thrown when a geofence name is already in use (case-insensitive).
+/// </summary>
+public sealed class GeofenceNameConflictException(string message) : Exception(message);

@@ -54,6 +54,15 @@
                 </NavigationViewItem>
 
                 <NavigationViewItem
+                    AutomationProperties.AutomationId="NavGeofences"
+                    Content="Geofences"
+                    Tag="geofences">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE707;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+
+                <NavigationViewItem
                     AutomationProperties.AutomationId="NavExportKml"
                     Content="Export filtered KML"
                     SelectsOnInvoked="False"
