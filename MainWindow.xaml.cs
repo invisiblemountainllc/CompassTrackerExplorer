@@ -68,6 +68,9 @@ public sealed partial class MainWindow : Window
                 case "export":
                     await ExportKmlAsync();
                     break;
+                case "exportcsv":
+                    await ExportCsvAsync();
+                    break;
                 case "earth":
                     await OpenGoogleEarthAsync();
                     break;
@@ -199,6 +202,76 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async Task ExportCsvAsync()
+    {
+        if (_exportInProgress)
+        {
+            return;
+        }
+
+        _exportInProgress = true;
+        var filter = FilterState.Current;
+
+        try
+        {
+            var rows = await App.Database.GetRadiosondeReadingsAsync(int.MaxValue, filter);
+            if (rows.Count == 0)
+            {
+                await ShowMessageAsync(
+                    "Nothing to export",
+                    filter is null
+                        ? "The database has no rows yet. Import a CSV first."
+                        : $"No rows match the current filter ({filter.Describe()}). Widen or clear the filter and try again.");
+                return;
+            }
+
+            if (filter is null && !await ConfirmExportAllAsync(rows.Count))
+            {
+                return;
+            }
+
+            var picker = new FileSavePicker(AppWindow.Id)
+            {
+                Title = "Export filtered rows to CSV",
+                SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+                SuggestedFileName = $"radiosonde-rows-{DateTime.Now:yyyyMMdd-HHmm}"
+            };
+            picker.FileTypeChoices.Add("CSV file", new List<string> { ".csv" });
+
+            var file = await picker.PickSaveFileAsync();
+            if (file is null || string.IsNullOrEmpty(file.Path))
+            {
+                return;
+            }
+
+            var result = CsvExportService.CreateCsv(rows);
+            await File.WriteAllTextAsync(file.Path, result.Csv, new UTF8Encoding(true));
+
+            var message = new StringBuilder();
+            message.Append($"Wrote {result.ExportedRows:N0} row{(result.ExportedRows == 1 ? string.Empty : "s")} to {Path.GetFileName(file.Path)}.");
+            message.AppendLine();
+            message.AppendLine();
+            message.Append(filter is null
+                ? "The export contains all stored rows."
+                : filter.HasAttributes
+                    ? $"The export contains only rows matching: {filter.Describe()}."
+                    : $"The export contains only rows {filter.Describe()}.");
+            message.AppendLine();
+            message.AppendLine();
+            message.Append("The file uses the same columns as the import, so it can be imported again.");
+
+            await ShowMessageAsync("CSV exported", message.ToString());
+        }
+        catch (Exception ex)
+        {
+            await ShowMessageAsync("CSV export failed", ex.Message);
+        }
+        finally
+        {
+            _exportInProgress = false;
+        }
+    }
+
     private async Task<bool> ConfirmExportAllAsync(int rowCount)
     {
         var dialog = new ContentDialog
@@ -208,7 +281,7 @@ public sealed partial class MainWindow : Window
             Content = new TextBlock
             {
                 Text = $"No filter is active, so the export will include all {rowCount:N0} stored rows. " +
-                       "Apply a filter on the Database page to export a smaller area.",
+                       "Apply a filter on the Database page to export fewer rows.",
                 TextWrapping = TextWrapping.Wrap
             },
             PrimaryButtonText = "Export all rows",

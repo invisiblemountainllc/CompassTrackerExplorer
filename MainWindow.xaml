@@ -73,6 +73,16 @@
                 </NavigationViewItem>
 
                 <NavigationViewItem
+                    AutomationProperties.AutomationId="NavExportCsv"
+                    Content="Export filtered CSV"
+                    SelectsOnInvoked="False"
+                    Tag="exportcsv">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE8A5;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+
+                <NavigationViewItem
                     AutomationProperties.AutomationId="NavGoogleEarth"
                     Content="Open Google Earth Web"
                     SelectsOnInvoked="False"
