@@ -61,16 +61,35 @@
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                 BorderThickness="1"
                 CornerRadius="8">
-                <StackPanel Spacing="4">
-                    <TextBlock
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Text="Stored radiosonde rows" />
-                    <TextBlock
-                        x:Name="TotalRowsText"
-                        Style="{StaticResource SubtitleTextBlockStyle}"
-                        Text="—" />
-                </StackPanel>
+                <Grid ColumnSpacing="32">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Spacing="4">
+                        <TextBlock
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="Stored radiosonde rows" />
+                        <TextBlock
+                            x:Name="TotalRowsText"
+                            AutomationProperties.AutomationId="TotalRowsText"
+                            Style="{StaticResource SubtitleTextBlockStyle}"
+                            Text="—" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="4">
+                        <TextBlock
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="Data received (oldest – newest, local time)" />
+                        <TextBlock
+                            x:Name="DateRangeText"
+                            AutomationProperties.AutomationId="DateRangeText"
+                            Style="{StaticResource BodyStrongTextBlockStyle}"
+                            Text="—"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Grid>
             </Border>
 
             <Border

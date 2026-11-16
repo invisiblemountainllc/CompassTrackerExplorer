@@ -282,6 +282,33 @@ public sealed class DatabaseService
     }
 
     /// <summary>
+    /// Returns the oldest and newest received timestamps among the stored
+    /// radiosonde rows, so callers can show how fresh the data is. Both are
+    /// null when no row has a received time. Stored values are ISO-8601 UTC
+    /// text, so MIN/MAX order them chronologically.
+    /// </summary>
+    public async Task<(DateTimeOffset? Oldest, DateTimeOffset? Newest)> GetRadiosondeReadingTimeRangeAsync()
+    {
+        await using var connection = await OpenConnectionAsync();
+
+        var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            SELECT MIN(TimeReceived), MAX(TimeReceived)
+            FROM RadiosondeReadings
+            WHERE TimeReceived IS NOT NULL;
+            """;
+
+        await using var reader = await command.ExecuteReaderAsync();
+        if (!await reader.ReadAsync())
+        {
+            return (null, null);
+        }
+
+        return (GetNullableTimestamp(reader, 0), GetNullableTimestamp(reader, 1));
+    }
+
+    /// <summary>
     /// Returns stored radiosonde rows, newest first, optionally limited by a
     /// spatial filter (radius or geofence) and row detail filters such as AGL,
     /// landing altitude, received date, sonde id pattern, and recovery state.

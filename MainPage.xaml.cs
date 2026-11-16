@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using CompassTrackerExplorer.Services;
 using Microsoft.UI.Xaml;
@@ -269,8 +270,20 @@ public sealed partial class MainPage : Page
     private async Task RefreshTotalAsync()
     {
         var total = await App.Database.GetRadiosondeReadingCountAsync();
-        TotalRowsText.Text = total.ToString("N0");
+        TotalRowsText.Text = total.ToString("N0", CultureInfo.CurrentCulture);
+
+        var (oldest, newest) = await App.Database.GetRadiosondeReadingTimeRangeAsync();
+        DateRangeText.Text = oldest is null || newest is null
+            ? "No data"
+            : $"{FormatReceivedTime(oldest.Value)} – {FormatReceivedTime(newest.Value)}";
     }
+
+    /// <summary>
+    /// Formats a stored (UTC) received time in the local time zone, matching the
+    /// database page.
+    /// </summary>
+    private static string FormatReceivedTime(DateTimeOffset value) =>
+        value.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.CurrentCulture);
 
     private void SetImportBusy(bool busy)
     {
