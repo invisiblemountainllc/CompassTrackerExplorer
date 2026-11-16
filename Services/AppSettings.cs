@@ -1,3 +1,4 @@
+using System.Globalization;
 using Windows.Storage;
 
 namespace CompassTrackerExplorer.Services;
@@ -15,6 +16,12 @@ public static class AppSettings
 {
     private const string UnitsKey = "DistanceUnit";
     private const string MarkerColorKey = "MarkerColor";
+    private const string SondeHubLatitudeKey = "SondeHubLatitude";
+    private const string SondeHubLongitudeKey = "SondeHubLongitude";
+    private const string SondeHubDistanceKey = "SondeHubDistance";
+    private const string SondeHubLimitKey = "SondeHubLimit";
+    private const string SondeHubFromKey = "SondeHubFrom";
+    private const string SondeHubToKey = "SondeHubTo";
 
     public const string DefaultMarkerColor = "#E81123";
 
@@ -37,6 +44,48 @@ public static class AppSettings
         set => ApplicationData.Current.LocalSettings.Values[MarkerColorKey] = value;
     }
 
+    /// <summary>
+    /// Last used SondeHub query options, restored on the import page.
+    /// </summary>
+    public static double? SondeHubLatitude
+    {
+        get => GetDouble(SondeHubLatitudeKey);
+        set => SetDouble(SondeHubLatitudeKey, value);
+    }
+
+    public static double? SondeHubLongitude
+    {
+        get => GetDouble(SondeHubLongitudeKey);
+        set => SetDouble(SondeHubLongitudeKey, value);
+    }
+
+    /// <summary>
+    /// Search radius around the query location, in meters.
+    /// </summary>
+    public static double? SondeHubDistanceMeters
+    {
+        get => GetDouble(SondeHubDistanceKey);
+        set => SetDouble(SondeHubDistanceKey, value);
+    }
+
+    public static int? SondeHubLimit
+    {
+        get => ApplicationData.Current.LocalSettings.Values[SondeHubLimitKey] as int?;
+        set => SetValue(SondeHubLimitKey, value);
+    }
+
+    public static DateOnly? SondeHubFrom
+    {
+        get => GetDate(SondeHubFromKey);
+        set => SetDate(SondeHubFromKey, value);
+    }
+
+    public static DateOnly? SondeHubTo
+    {
+        get => GetDate(SondeHubToKey);
+        set => SetDate(SondeHubToKey, value);
+    }
+
     public static string UnitsLabel => Units == DistanceUnit.Miles ? "mi" : "km";
 
     /// <summary>
@@ -52,6 +101,17 @@ public static class AppSettings
         Units == DistanceUnit.Miles ? kilometers / 1.609344 : kilometers;
 
     /// <summary>
+    /// Converts a distance typed in the user's unit (miles or kilometers) into
+    /// meters, the unit the SondeHub query expects.
+    /// </summary>
+    public static double ToMeters(double value) => ToKilometers(value) * 1000;
+
+    /// <summary>
+    /// Converts a distance in meters into the user's unit (miles or kilometers).
+    /// </summary>
+    public static double FromMeters(double meters) => FromKilometers(meters / 1000);
+
+    /// <summary>
     /// Converts a stored feet value into the altitude unit shown to the user.
     /// </summary>
     public static double FromFeet(double feet) =>
@@ -62,4 +122,30 @@ public static class AppSettings
     /// </summary>
     public static double ToFeet(double value) =>
         Units == DistanceUnit.Miles ? value : value / 0.3048;
+
+    private static double? GetDouble(string key) =>
+        ApplicationData.Current.LocalSettings.Values[key] as double?;
+
+    private static void SetDouble(string key, double? value) => SetValue(key, value);
+
+    private static void SetValue(string key, object? value)
+    {
+        if (value is null)
+        {
+            ApplicationData.Current.LocalSettings.Values.Remove(key);
+        }
+        else
+        {
+            ApplicationData.Current.LocalSettings.Values[key] = value;
+        }
+    }
+
+    private static DateOnly? GetDate(string key) =>
+        ApplicationData.Current.LocalSettings.Values[key] is string text &&
+        DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var value)
+            ? value
+            : null;
+
+    private static void SetDate(string key, DateOnly? value) =>
+        SetValue(key, value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
 }

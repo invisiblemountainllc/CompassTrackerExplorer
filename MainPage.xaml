@@ -8,89 +8,199 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <Grid Padding="32,56,32,32" RowSpacing="20">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+    <ScrollViewer>
+        <StackPanel Padding="32,56,32,32" Spacing="20">
+            <StackPanel Spacing="8">
+                <TextBlock Text="Radiosonde import" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock
+                    MaxWidth="640"
+                    HorizontalAlignment="Left"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource BodyTextBlockStyle}"
+                    Text="Load radiosonde data into the local database from a CSV export or by querying SondeHub."
+                    TextWrapping="Wrap" />
+            </StackPanel>
 
-        <StackPanel Spacing="8">
-            <TextBlock Text="Radiosonde import" Style="{StaticResource TitleTextBlockStyle}" />
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <Button
+                    x:Name="ImportButton"
+                    AutomationProperties.AutomationId="ImportCsvButton"
+                    AutomationProperties.Name="Choose CSV file and import"
+                    Click="ImportButton_Click"
+                    Style="{StaticResource AccentButtonStyle}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontSize="16" Glyph="&#xE8E5;" />
+                        <TextBlock Text="Choose file and import" />
+                    </StackPanel>
+                </Button>
+                <ProgressRing
+                    x:Name="ImportProgress"
+                    Width="20"
+                    Height="20"
+                    AutomationProperties.Name="Importing"
+                    IsActive="False" />
+                <Button
+                    Click="ViewDatabaseButton_Click"
+                    AutomationProperties.AutomationId="ViewDatabaseButton"
+                    AutomationProperties.Name="View database rows">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontSize="16" Glyph="&#xE8F1;" />
+                        <TextBlock Text="View DB" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+
+            <InfoBar
+                x:Name="StatusInfoBar"
+                IsClosable="True"
+                IsOpen="False" />
+
+            <Border
+                Padding="20"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <StackPanel Spacing="4">
+                    <TextBlock
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="Stored radiosonde rows" />
+                    <TextBlock
+                        x:Name="TotalRowsText"
+                        Style="{StaticResource SubtitleTextBlockStyle}"
+                        Text="—" />
+                </StackPanel>
+            </Border>
+
+            <Border
+                Padding="20"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <StackPanel Spacing="16">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Query SondeHub" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <TextBlock
+                            MaxWidth="640"
+                            HorizontalAlignment="Left"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource BodyTextBlockStyle}"
+                            Text="Fetch radiosonde summaries from api.v2.sondehub.org. Each radiosonde becomes one row: its predicted landing position plus its latest reported position, time, velocity, and type."
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <Grid ColumnSpacing="12" RowSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <NumberBox
+                            x:Name="QueryLatitudeBox"
+                            Grid.Row="0"
+                            Grid.Column="0"
+                            AutomationProperties.AutomationId="QueryLatitude"
+                            Header="Latitude"
+                            PlaceholderText="43.546892"
+                            SpinButtonPlacementMode="Compact" />
+                        <NumberBox
+                            x:Name="QueryLongitudeBox"
+                            Grid.Row="0"
+                            Grid.Column="1"
+                            AutomationProperties.AutomationId="QueryLongitude"
+                            Header="Longitude"
+                            PlaceholderText="-116.114305"
+                            SpinButtonPlacementMode="Compact" />
+                        <NumberBox
+                            x:Name="QueryDistanceBox"
+                            Grid.Row="0"
+                            Grid.Column="2"
+                            AutomationProperties.AutomationId="QueryDistance"
+                            Header="Distance"
+                            Minimum="0"
+                            SpinButtonPlacementMode="Compact" />
+                        <NumberBox
+                            x:Name="QueryLimitBox"
+                            Grid.Row="0"
+                            Grid.Column="3"
+                            AutomationProperties.AutomationId="QueryLimit"
+                            Header="Limit"
+                            Maximum="200"
+                            Minimum="1"
+                            PlaceholderText="8"
+                            SpinButtonPlacementMode="Compact" />
+
+                        <DatePicker
+                            x:Name="QueryFromDatePicker"
+                            Grid.Row="1"
+                            Grid.Column="0"
+                            Grid.ColumnSpan="2"
+                            AutomationProperties.AutomationId="QueryFromDate"
+                            Header="Received from (00:00 UTC)" />
+                        <DatePicker
+                            x:Name="QueryToDatePicker"
+                            Grid.Row="1"
+                            Grid.Column="2"
+                            Grid.ColumnSpan="2"
+                            AutomationProperties.AutomationId="QueryToDate"
+                            Header="Received to (current UTC time)" />
+
+                        <RadioButtons
+                            x:Name="QueryModeSelector"
+                            Grid.Row="2"
+                            Grid.Column="0"
+                            Grid.ColumnSpan="2"
+                            AutomationProperties.AutomationId="QueryMode"
+                            Header="When importing"
+                            MaxColumns="2"
+                            SelectedIndex="0">
+                            <x:String>Add to database</x:String>
+                            <x:String>Replace all rows</x:String>
+                        </RadioButtons>
+
+                        <StackPanel
+                            Grid.Row="2"
+                            Grid.Column="2"
+                            Grid.ColumnSpan="2"
+                            VerticalAlignment="Bottom"
+                            Orientation="Horizontal"
+                            Spacing="12">
+                            <Button
+                                x:Name="QuerySondeHubButton"
+                                AutomationProperties.AutomationId="QuerySondeHubButton"
+                                AutomationProperties.Name="Query SondeHub and import"
+                                Click="QuerySondeHubButton_Click"
+                                Style="{StaticResource AccentButtonStyle}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon FontSize="16" Glyph="&#xE774;" />
+                                    <TextBlock Text="Query SondeHub" />
+                                </StackPanel>
+                            </Button>
+                            <ProgressRing
+                                x:Name="QueryProgress"
+                                Width="20"
+                                Height="20"
+                                AutomationProperties.Name="Querying SondeHub"
+                                IsActive="False" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
             <TextBlock
-                MaxWidth="640"
-                HorizontalAlignment="Left"
+                x:Name="LastImportText"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{StaticResource BodyTextBlockStyle}"
-                Text="Choose a comma-separated radiosonde export to load into the local database."
+                Style="{StaticResource CaptionTextBlockStyle}"
                 TextWrapping="Wrap" />
         </StackPanel>
-
-        <StackPanel
-            Grid.Row="1"
-            Orientation="Horizontal"
-            Spacing="12">
-            <Button
-                x:Name="ImportButton"
-                AutomationProperties.AutomationId="ImportCsvButton"
-                AutomationProperties.Name="Choose CSV file and import"
-                Click="ImportButton_Click"
-                Style="{StaticResource AccentButtonStyle}">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon FontSize="16" Glyph="&#xE8E5;" />
-                    <TextBlock Text="Choose file and import" />
-                </StackPanel>
-            </Button>
-            <ProgressRing
-                x:Name="ImportProgress"
-                Width="20"
-                Height="20"
-                AutomationProperties.Name="Importing"
-                IsActive="False" />
-            <Button
-                Click="ViewDatabaseButton_Click"
-                AutomationProperties.AutomationId="ViewDatabaseButton"
-                AutomationProperties.Name="View database rows">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon FontSize="16" Glyph="&#xE8F1;" />
-                    <TextBlock Text="View DB" />
-                </StackPanel>
-            </Button>
-        </StackPanel>
-
-        <InfoBar
-            x:Name="StatusInfoBar"
-            Grid.Row="2"
-            IsClosable="True"
-            IsOpen="False" />
-
-        <Border
-            Grid.Row="3"
-            Padding="20"
-            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-            BorderThickness="1"
-            CornerRadius="8">
-            <StackPanel Spacing="4">
-                <TextBlock
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Style="{StaticResource CaptionTextBlockStyle}"
-                    Text="Stored radiosonde rows" />
-                <TextBlock
-                    x:Name="TotalRowsText"
-                    Style="{StaticResource SubtitleTextBlockStyle}"
-                    Text="—" />
-            </StackPanel>
-        </Border>
-
-        <TextBlock
-            x:Name="LastImportText"
-            Grid.Row="4"
-            VerticalAlignment="Bottom"
-            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            Style="{StaticResource CaptionTextBlockStyle}"
-            TextWrapping="Wrap" />
-    </Grid>
+    </ScrollViewer>
 </Page>

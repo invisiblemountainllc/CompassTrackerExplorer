@@ -177,6 +177,44 @@ public sealed class DatabaseService
         await using var connection = await OpenConnectionAsync();
         using var transaction = connection.BeginTransaction();
 
+        await InsertRadiosondeReadingsAsync(connection, transaction, readings);
+
+        transaction.Commit();
+        return readings.Count;
+    }
+
+    /// <summary>
+    /// Deletes every stored radiosonde row and inserts the supplied rows in a
+    /// single transaction, so a failure leaves the previous data untouched.
+    /// </summary>
+    public async Task<int> ReplaceRadiosondeReadingsAsync(IReadOnlyList<RadiosondeReading> readings)
+    {
+        ArgumentNullException.ThrowIfNull(readings);
+
+        await using var connection = await OpenConnectionAsync();
+        using var transaction = connection.BeginTransaction();
+
+        var deleteCommand = connection.CreateCommand();
+        deleteCommand.Transaction = transaction;
+        deleteCommand.CommandText = "DELETE FROM RadiosondeReadings;";
+        await deleteCommand.ExecuteNonQueryAsync();
+
+        await InsertRadiosondeReadingsAsync(connection, transaction, readings);
+
+        transaction.Commit();
+        return readings.Count;
+    }
+
+    private static async Task InsertRadiosondeReadingsAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        IReadOnlyList<RadiosondeReading> readings)
+    {
+        if (readings.Count == 0)
+        {
+            return;
+        }
+
         var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText =
@@ -227,9 +265,6 @@ public sealed class DatabaseService
 
             await command.ExecuteNonQueryAsync();
         }
-
-        transaction.Commit();
-        return readings.Count;
     }
 
     /// <summary>
