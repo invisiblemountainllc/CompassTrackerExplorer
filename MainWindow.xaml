@@ -72,6 +72,15 @@
                 </NavigationViewItem>
 
                 <NavigationViewItem
+                    AutomationProperties.AutomationId="NavDbUtilities"
+                    Content="DB Utilities"
+                    Tag="dbutilities">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE90F;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+
+                <NavigationViewItem
                     AutomationProperties.AutomationId="NavExportKml"
                     Content="Export filtered KML"
                     SelectsOnInvoked="False"

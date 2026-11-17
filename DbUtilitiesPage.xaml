@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="CompassTrackerExplorer.DbUtilitiesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="using:CompassTrackerExplorer"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <Grid Padding="20,52,20,20" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Button
+                VerticalAlignment="Center"
+                AutomationProperties.AutomationId="DbUtilitiesBackButton"
+                AutomationProperties.Name="Back to previous page"
+                Click="BackButton_Click">
+                <FontIcon FontSize="16" Glyph="&#xE72B;" />
+            </Button>
+
+            <TextBlock
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Style="{StaticResource TitleTextBlockStyle}"
+                Text="DB Utilities" />
+        </Grid>
+
+        <InfoBar
+            x:Name="StatusInfoBar"
+            Grid.Row="1"
+            IsClosable="True"
+            IsOpen="False" />
+
+        <Grid Grid.Row="2" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="320" />
+            </Grid.ColumnDefinitions>
+
+            <Border
+                Padding="14"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <Grid RowSpacing="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Spacing="2">
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Working databases" />
+                        <TextBlock
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="The main database and all ten archives. Select one to run operations on it."
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <ListView
+                        x:Name="DbList"
+                        Grid.Row="1"
+                        AutomationProperties.AutomationId="DbUtilitiesList"
+                        AutomationProperties.Name="Working databases"
+                        SelectionChanged="DbList_SelectionChanged"
+                        SelectionMode="Single">
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            </Style>
+                        </ListView.ItemContainerStyle>
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="local:DbUtilityRow">
+                                <StackPanel Spacing="2">
+                                    <TextBlock
+                                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                                        Text="{x:Bind DisplayName, Mode=OneWay}"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Text="{x:Bind CountText, Mode=OneWay}" />
+                                    <TextBlock
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Text="{x:Bind RangeText, Mode=OneWay}"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+
+                    <TextBlock
+                        Grid.Row="2"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="Dates are shown in your local time. The main database cannot be renamed."
+                        TextWrapping="Wrap" />
+                </Grid>
+            </Border>
+
+            <Border
+                Grid.Column="1"
+                Padding="14"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <StackPanel Spacing="12">
+                    <StackPanel Spacing="2">
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Operations" />
+                        <TextBlock
+                            x:Name="SelectedNameText"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="Select a database"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <Button
+                        x:Name="CompactButton"
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.AutomationId="DbCompactButton"
+                        AutomationProperties.Name="Compact the selected database"
+                        Click="Compact_Click"
+                        Content="Compact"
+                        IsEnabled="False"
+                        ToolTipService.ToolTip="Rebuilds the database file to reclaim unused space." />
+
+                    <Button
+                        x:Name="DeleteButton"
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.AutomationId="DbDeleteButton"
+                        AutomationProperties.Name="Delete all rows in the selected database"
+                        Click="Delete_Click"
+                        Content="Delete (clear all rows)"
+                        IsEnabled="False"
+                        ToolTipService.ToolTip="Removes every radiosonde row. Saved geofences are kept." />
+
+                    <TextBlock
+                        Margin="0,4,0,0"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="Rename (archives only)"
+                        TextWrapping="Wrap" />
+
+                    <TextBox
+                        x:Name="RenameBox"
+                        AutomationProperties.AutomationId="DbRenameBox"
+                        AutomationProperties.Name="Archive alias"
+                        IsEnabled="False"
+                        MaxLength="80"
+                        PlaceholderText="Alias (optional)" />
+
+                    <Button
+                        x:Name="RenameButton"
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.AutomationId="DbRenameButton"
+                        AutomationProperties.Name="Apply the alias to the selected archive"
+                        Click="Rename_Click"
+                        Content="Rename"
+                        IsEnabled="False" />
+
+                    <TextBlock
+                        x:Name="RenameHint"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="The main database cannot be renamed. Select an archive to rename it."
+                        TextWrapping="Wrap"
+                        Visibility="Collapsed" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Page>

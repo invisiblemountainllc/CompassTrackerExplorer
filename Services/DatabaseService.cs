@@ -165,6 +165,31 @@ public sealed class DatabaseService
     }
 
     /// <summary>
+    /// Deletes every stored radiosonde row. Geofences and other data are kept.
+    /// </summary>
+    public async Task ClearRadiosondeReadingsAsync()
+    {
+        await using var connection = await OpenConnectionAsync();
+
+        var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM RadiosondeReadings;";
+        await command.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>
+    /// Rebuilds the database file to reclaim space freed by earlier deletes
+    /// (SQLite VACUUM).
+    /// </summary>
+    public async Task CompactAsync()
+    {
+        await using var connection = await OpenConnectionAsync();
+
+        var command = connection.CreateCommand();
+        command.CommandText = "VACUUM;";
+        await command.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>
     /// Inserts imported radiosonde rows in a single transaction.
     /// </summary>
     public async Task<int> AddRadiosondeReadingsAsync(IReadOnlyList<RadiosondeReading> readings)
