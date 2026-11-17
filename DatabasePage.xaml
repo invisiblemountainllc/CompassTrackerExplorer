@@ -143,6 +143,7 @@
                     Visibility="Collapsed">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="320" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
@@ -156,9 +157,21 @@
                         PlaceholderText="No geofence selected"
                         SelectionChanged="GeofenceCombo_SelectionChanged" />
 
+                    <ToggleSwitch
+                        x:Name="GeofencePolarityToggle"
+                        Grid.Column="1"
+                        VerticalAlignment="Bottom"
+                        AutomationProperties.AutomationId="FilterGeofencePolarity"
+                        AutomationProperties.Name="Fence direction"
+                        Header="Fence direction"
+                        IsOn="False"
+                        OffContent="Fence in"
+                        OnContent="Fence out"
+                        ToolTipService.ToolTip="Fence in keeps rows inside the geofence; fence out removes them." />
+
                     <TextBlock
                         x:Name="GeofenceInfoText"
-                        Grid.Column="1"
+                        Grid.Column="2"
                         Margin="0,0,0,8"
                         VerticalAlignment="Bottom"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -166,7 +179,7 @@
                         TextWrapping="Wrap" />
 
                     <Button
-                        Grid.Column="2"
+                        Grid.Column="3"
                         VerticalAlignment="Bottom"
                         AutomationProperties.AutomationId="ManageGeofencesButton"
                         AutomationProperties.Name="Manage geofences"

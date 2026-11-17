@@ -322,9 +322,8 @@ public sealed class DatabaseService
         var command = connection.CreateCommand();
         var conditions = new List<string>();
 
-        if (filter?.Spatial is { } spatial)
+        if (filter?.Spatial is { } spatial && spatial.GetPreFilterBounds() is { } bounds)
         {
-            var bounds = spatial.GetBounds();
             conditions.Add("Lat IS NOT NULL AND Lon IS NOT NULL");
             conditions.Add("Lat BETWEEN $minLat AND $maxLat");
             conditions.Add("Lon BETWEEN $minLon AND $maxLon");

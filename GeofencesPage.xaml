@@ -136,6 +136,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
@@ -169,15 +170,39 @@
                             IsEnabled="False" />
 
                         <Button
+                            x:Name="ExportFenceKmlButton"
+                            AutomationProperties.AutomationId="ExportFenceKmlButton"
+                            AutomationProperties.Name="Export this geofence to KML"
+                            Click="ExportFenceKml_Click"
+                            Content="Export fence to KML"
+                            IsEnabled="False" />
+                    </StackPanel>
+
+                    <StackPanel
+                        Grid.Row="2"
+                        Orientation="Horizontal"
+                        Spacing="12">
+                        <Button
                             x:Name="ApplyGeofenceFilterButton"
+                            VerticalAlignment="Center"
                             AutomationProperties.AutomationId="UseGeofenceFilterButton"
                             AutomationProperties.Name="Save and filter the database by this geofence"
                             Click="ApplyGeofenceFilter_Click"
                             Content="Use as filter" />
+
+                        <ToggleSwitch
+                            x:Name="FencePolarityToggle"
+                            AutomationProperties.AutomationId="FencePolarityToggle"
+                            AutomationProperties.Name="Fence direction"
+                            Header="Fence direction"
+                            IsOn="False"
+                            OffContent="Fence in"
+                            OnContent="Fence out"
+                            ToolTipService.ToolTip="Fence in keeps rows inside the geofence; fence out removes them." />
                     </StackPanel>
 
                     <TextBlock
-                        Grid.Row="2"
+                        Grid.Row="3"
                         Margin="0,4,0,0"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         Style="{StaticResource CaptionTextBlockStyle}"
@@ -186,7 +211,7 @@
 
                     <TextBox
                         x:Name="PasteBox"
-                        Grid.Row="3"
+                        Grid.Row="4"
                         Height="88"
                         AcceptsReturn="True"
                         AutomationProperties.AutomationId="GeofencePasteBox"
@@ -196,7 +221,7 @@
                         TextWrapping="NoWrap" />
 
                     <Button
-                        Grid.Row="4"
+                        Grid.Row="5"
                         HorizontalAlignment="Left"
                         AutomationProperties.AutomationId="ParseVerticesButton"
                         AutomationProperties.Name="Parse pasted vertices"
@@ -204,7 +229,7 @@
                         Content="Parse and replace vertices" />
 
                     <Grid
-                        Grid.Row="5"
+                        Grid.Row="6"
                         Margin="0,4,0,0"
                         ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
@@ -236,7 +261,7 @@
 
                     <ListView
                         x:Name="VerticesList"
-                        Grid.Row="6"
+                        Grid.Row="7"
                         AutomationProperties.AutomationId="VerticesList"
                         AutomationProperties.Name="Geofence vertices"
                         SelectionMode="None">
@@ -311,7 +336,7 @@
 
                     <TextBlock
                         x:Name="VertexSummaryText"
-                        Grid.Row="7"
+                        Grid.Row="8"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         Style="{StaticResource CaptionTextBlockStyle}"
                         Text="No vertices yet."

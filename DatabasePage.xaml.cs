@@ -63,6 +63,7 @@ public sealed partial class DatabasePage : Page
         {
             GeofenceModeRadio.IsChecked = true;
             SelectGeofence(geofence.Id);
+            GeofencePolarityToggle.IsOn = geofence.Exclude;
         }
         else
         {
@@ -121,6 +122,7 @@ public sealed partial class DatabasePage : Page
         SondeIdPatternBox.Text = string.Empty;
         ExcludeRecoveredCheck.IsChecked = false;
         GeofenceCombo.SelectedItem = null;
+        GeofencePolarityToggle.IsOn = false;
         AttributeExpander.IsExpanded = false;
         StatusInfoBar.IsOpen = false;
         UpdateGeofenceInfo();
@@ -229,6 +231,9 @@ public sealed partial class DatabasePage : Page
                     await LoadGeofencesAsync();
                     return (null, "That geofence was deleted. Choose another one.");
                 }
+
+                // Preserve the Fence in / Fence out choice made on this page.
+                spatial = ((GeofenceFilter)spatial) with { Exclude = GeofencePolarityToggle.IsOn };
             }
         }
         else

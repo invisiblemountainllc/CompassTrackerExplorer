@@ -27,6 +27,21 @@ public abstract record SpatialFilter
     /// "within 50 km of 43.8, -114.2" or "inside geofence \"Home\"".
     /// </summary>
     public abstract string Describe();
+
+    /// <summary>
+    /// Bounds used to narrow the database query, or null when the filter cannot
+    /// be narrowed by a bounding box. An inverted geofence matches everything
+    /// outside the polygon, which a box cannot describe.
+    /// </summary>
+    public virtual (double MinLat, double MaxLat, double MinLon, double MaxLon)? GetPreFilterBounds() =>
+        GetBounds();
+
+    /// <summary>
+    /// True when rows without a predicted landing position satisfy the filter.
+    /// A position that is unknown can never be inside a region, so it is kept by
+    /// an inverted ("fence out") filter.
+    /// </summary>
+    public virtual bool KeepsRowsWithoutPosition => false;
 }
 
 /// <summary>
@@ -50,19 +65,31 @@ public sealed record RadiusFilter(
 
 /// <summary>
 /// A closed polygon saved by the user. The last vertex connects back to the first.
+/// When <see cref="Exclude"/> is set the filter keeps rows outside the polygon
+/// instead of inside it ("fence out").
 /// </summary>
 public sealed record GeofenceFilter(
     long Id,
     string Name,
-    IReadOnlyList<GeoPoint> Vertices) : SpatialFilter
+    IReadOnlyList<GeoPoint> Vertices,
+    bool Exclude = false) : SpatialFilter
 {
     public override (double MinLat, double MaxLat, double MinLon, double MaxLon) GetBounds() =>
-        GeoMath.GetPolygonBounds(Vertices);
+        Exclude ? (-90, 90, -180, 180) : GeoMath.GetPolygonBounds(Vertices);
 
-    public override bool Contains(double latitude, double longitude) =>
-        GeoMath.PointInPolygon(latitude, longitude, Vertices);
+    public override (double MinLat, double MaxLat, double MinLon, double MaxLon)? GetPreFilterBounds() =>
+        Exclude ? null : GeoMath.GetPolygonBounds(Vertices);
 
-    public override string Describe() => $"inside geofence \"{Name}\"";
+    public override bool KeepsRowsWithoutPosition => Exclude;
+
+    public override bool Contains(double latitude, double longitude)
+    {
+        var inside = GeoMath.PointInPolygon(latitude, longitude, Vertices);
+        return Exclude ? !inside : inside;
+    }
+
+    public override string Describe() =>
+        $"{(Exclude ? "outside" : "inside")} geofence \"{Name}\"";
 }
 
 /// <summary>

@@ -81,7 +81,9 @@ public sealed class ReadingFilter
         {
             if (row.Lat is not { } latitude || row.Lon is not { } longitude)
             {
-                return false;
+                // An unknown position can never be inside the filter region, so a
+                // "fence out" filter keeps it.
+                return Spatial.KeepsRowsWithoutPosition;
             }
 
             if (!Spatial.Contains(latitude, longitude))

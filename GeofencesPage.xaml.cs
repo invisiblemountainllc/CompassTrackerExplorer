@@ -1,10 +1,13 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
+using System.IO;
 using System.Runtime.CompilerServices;
+using System.Text;
 using CompassTrackerExplorer.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.Windows.Storage.Pickers;
 
 namespace CompassTrackerExplorer;
 
@@ -82,13 +85,15 @@ public sealed partial class GeofencesPage : Page
 
         try
         {
-            var filter = await App.Database.GetGeofenceAsync(id.Value);
-            if (filter is null)
+            var fence = await App.Database.GetGeofenceAsync(id.Value);
+            if (fence is null)
             {
                 ShowStatus(InfoBarSeverity.Error, "Geofence not found", "Save the geofence again and retry.");
                 return;
             }
 
+            // "Fence out" keeps rows outside the polygon instead of inside it.
+            var filter = fence with { Exclude = FencePolarityToggle.IsOn };
             FilterState.Current = (FilterState.Current ?? new ReadingFilter()).WithSpatial(filter);
             Frame.Navigate(typeof(DatabasePage));
         }
@@ -96,6 +101,110 @@ public sealed partial class GeofencesPage : Page
         {
             ShowStatus(InfoBarSeverity.Error, "Could not apply geofence", ex.Message);
         }
+    }
+
+    private async void ExportFenceKml_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentId is null)
+        {
+            ShowStatus(InfoBarSeverity.Warning, "No geofence selected", "Select a saved geofence to export.");
+            return;
+        }
+
+        if (!TryReadEditor(out var name, out var vertices, out var error))
+        {
+            ShowStatus(InfoBarSeverity.Warning, "Check the geofence", error);
+            return;
+        }
+
+        try
+        {
+            var picker = new FileSavePicker(XamlRoot.ContentIslandEnvironment.AppWindowId)
+            {
+                Title = "Export geofence to KML",
+                SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+                SuggestedFileName = $"{SanitizeFileName(name)}-geofence"
+            };
+            picker.FileTypeChoices.Add("KML file", new List<string> { ".kml" });
+
+            var file = await picker.PickSaveFileAsync();
+            if (file is null || string.IsNullOrEmpty(file.Path))
+            {
+                return;
+            }
+
+            var kml = KmlExportService.CreateGeofenceKml(name, vertices, AppSettings.MarkerColor);
+            await File.WriteAllTextAsync(file.Path, kml, new UTF8Encoding(false));
+
+            await PromptOpenGoogleEarthAsync(file.Path);
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(InfoBarSeverity.Error, "Could not export geofence", ex.Message);
+        }
+    }
+
+    private async Task PromptOpenGoogleEarthAsync(string path)
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "Geofence exported",
+            Content = new TextBlock
+            {
+                Text = $"Wrote {Path.GetFileName(path)}.\n\nTo view the vertices in Google Earth Web, " +
+                       "open the site, choose Projects, then Import KML file.",
+                TextWrapping = TextWrapping.Wrap
+            },
+            PrimaryButtonText = "Open Google Earth Web",
+            CloseButtonText = "Close",
+            DefaultButton = ContentDialogButton.Primary
+        };
+
+        ContentDialogResult result;
+        _dialogOpen = true;
+        try
+        {
+            result = await dialog.ShowAsync();
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
+
+        if (result != ContentDialogResult.Primary)
+        {
+            return;
+        }
+
+        try
+        {
+            if (!await Windows.System.Launcher.LaunchUriAsync(new Uri("https://earth.google.com/web/")))
+            {
+                ShowStatus(
+                    InfoBarSeverity.Warning,
+                    "Could not open Google Earth Web",
+                    "Open https://earth.google.com/web/ in your browser and import the KML file.");
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(InfoBarSeverity.Error, "Could not open Google Earth Web", ex.Message);
+        }
+    }
+
+    private static string SanitizeFileName(string name)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var builder = new StringBuilder(name.Length);
+
+        foreach (var character in name)
+        {
+            builder.Append(Array.IndexOf(invalid, character) >= 0 ? '-' : character);
+        }
+
+        var result = builder.ToString().Trim();
+        return result.Length == 0 ? "geofence" : result;
     }
 
     private async void DeleteGeofence_Click(object sender, RoutedEventArgs e)
@@ -229,6 +338,7 @@ public sealed partial class GeofencesPage : Page
             var id = await App.Database.SaveGeofenceAsync(name, vertices, _currentId);
             _currentId = id;
             DeleteGeofenceButton.IsEnabled = true;
+            ExportFenceKmlButton.IsEnabled = true;
             await LoadGeofencesAsync(id);
 
             if (announce)
@@ -385,6 +495,7 @@ public sealed partial class GeofencesPage : Page
         NameBox.Text = fence?.Name ?? string.Empty;
         PasteBox.Text = string.Empty;
         DeleteGeofenceButton.IsEnabled = fence is not null;
+        ExportFenceKmlButton.IsEnabled = fence is not null;
 
         _vertices.Clear();
         if (fence is not null)

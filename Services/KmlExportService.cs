@@ -258,6 +258,70 @@ public static class KmlExportService
     }
 
     /// <summary>
+    /// Builds a KML document containing only one geofence polygon so the user
+    /// can view and edit the boundary in Google Earth Web.
+    /// </summary>
+    public static string CreateGeofenceKml(
+        string name,
+        IReadOnlyList<GeoPoint> vertices,
+        string markerColorHex)
+    {
+        var builder = new StringBuilder();
+
+        builder.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
+        builder.AppendLine("<kml xmlns=\"http://www.opengis.net/kml/2.2\">");
+        builder.AppendLine("  <Document>");
+        builder.AppendLine($"    <name>{Escape(name)}</name>");
+        builder.AppendLine("    <Style id=\"geofenceOutline\">");
+        builder.AppendLine("      <LineStyle>");
+        builder.AppendLine($"        <color>{ToKmlColor(markerColorHex)}</color>");
+        builder.AppendLine("        <width>2</width>");
+        builder.AppendLine("      </LineStyle>");
+        builder.AppendLine("      <PolyStyle>");
+        builder.AppendLine($"        <color>{ToTranslucentKmlColor(markerColorHex)}</color>");
+        builder.AppendLine("      </PolyStyle>");
+        builder.AppendLine("    </Style>");
+        builder.AppendLine("    <Folder>");
+        builder.AppendLine("      <name>Geofence</name>");
+        builder.AppendLine("      <Placemark>");
+        builder.AppendLine($"        <name>{Escape(name)}</name>");
+        builder.AppendLine("        <styleUrl>#geofenceOutline</styleUrl>");
+        builder.AppendLine("        <Polygon>");
+        builder.AppendLine("          <tessellate>1</tessellate>");
+        builder.AppendLine("          <altitudeMode>clampToGround</altitudeMode>");
+        builder.AppendLine("          <outerBoundaryIs>");
+        builder.AppendLine("            <LinearRing>");
+        builder.AppendLine("              <coordinates>");
+
+        var ring = new StringBuilder();
+        foreach (var vertex in vertices)
+        {
+            ring.Append(FormatNumber(vertex.Longitude));
+            ring.Append(',');
+            ring.Append(FormatNumber(vertex.Latitude));
+            ring.Append(",0 ");
+        }
+
+        // KML rings must close: repeat the first vertex.
+        ring.Append(FormatNumber(vertices[0].Longitude));
+        ring.Append(',');
+        ring.Append(FormatNumber(vertices[0].Latitude));
+        ring.Append(",0");
+
+        builder.AppendLine($"                {ring}");
+        builder.AppendLine("              </coordinates>");
+        builder.AppendLine("            </LinearRing>");
+        builder.AppendLine("          </outerBoundaryIs>");
+        builder.AppendLine("        </Polygon>");
+        builder.AppendLine("      </Placemark>");
+        builder.AppendLine("    </Folder>");
+        builder.AppendLine("  </Document>");
+        builder.AppendLine("</kml>");
+
+        return builder.ToString();
+    }
+
+    /// <summary>
     /// Converts #RRGGBB to KML's AABBGGRR color order.
     /// </summary>
     public static string ToKmlColor(string hexRgb)
