@@ -7,7 +7,7 @@ using Windows.UI;
 namespace CompassTrackerExplorer;
 
 /// <summary>
-/// App settings: distance units and the KML marker color.
+/// App settings: distance units, the KML marker color, and KML export overlays.
 /// </summary>
 public sealed partial class SettingsPage : Page
 {
@@ -20,9 +20,13 @@ public sealed partial class SettingsPage : Page
         UnitsSelector.SelectedIndex = AppSettings.Units == DistanceUnit.Miles ? 1 : 0;
         MarkerColorPicker.Color = FromHex(AppSettings.MarkerColor);
         UpdateColorText();
+        GeofenceToggle.IsOn = AppSettings.KmlShowGeofence;
+        RadiusCircleToggle.IsOn = AppSettings.KmlShowRadiusCircle;
 
         _initialized = true;
         UnitsSelector.SelectionChanged += UnitsSelector_SelectionChanged;
+        GeofenceToggle.Toggled += GeofenceToggle_Toggled;
+        RadiusCircleToggle.Toggled += RadiusCircleToggle_Toggled;
     }
 
     private void UnitsSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -35,6 +39,26 @@ public sealed partial class SettingsPage : Page
         AppSettings.Units = UnitsSelector.SelectedIndex == 1
             ? DistanceUnit.Miles
             : DistanceUnit.Kilometers;
+    }
+
+    private void GeofenceToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (!_initialized)
+        {
+            return;
+        }
+
+        AppSettings.KmlShowGeofence = GeofenceToggle.IsOn;
+    }
+
+    private void RadiusCircleToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (!_initialized)
+        {
+            return;
+        }
+
+        AppSettings.KmlShowRadiusCircle = RadiusCircleToggle.IsOn;
     }
 
     private void MarkerColorPicker_ColorChanged(ColorPicker sender, ColorChangedEventArgs args)

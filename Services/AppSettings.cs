@@ -16,6 +16,8 @@ public static class AppSettings
 {
     private const string UnitsKey = "DistanceUnit";
     private const string MarkerColorKey = "MarkerColor";
+    private const string KmlShowGeofenceKey = "KmlShowGeofence";
+    private const string KmlShowRadiusCircleKey = "KmlShowRadiusCircle";
     private const string SondeHubLatitudeKey = "SondeHubLatitude";
     private const string SondeHubLongitudeKey = "SondeHubLongitude";
     private const string SondeHubDistanceKey = "SondeHubDistance";
@@ -42,6 +44,27 @@ public static class AppSettings
     {
         get => ApplicationData.Current.LocalSettings.Values[MarkerColorKey] as string ?? DefaultMarkerColor;
         set => ApplicationData.Current.LocalSettings.Values[MarkerColorKey] = value;
+    }
+
+    /// <summary>
+    /// When true, the KML export draws the saved geofence polygon around the
+    /// exported rows (only when the export is filtered by a geofence).
+    /// </summary>
+    public static bool KmlShowGeofence
+    {
+        get => ApplicationData.Current.LocalSettings.Values[KmlShowGeofenceKey] as bool? ?? true;
+        set => ApplicationData.Current.LocalSettings.Values[KmlShowGeofenceKey] = value;
+    }
+
+    /// <summary>
+    /// When true, the KML export draws a circle showing the marker search range:
+    /// the applied radius filter when there is one, otherwise an estimate derived
+    /// from the exported markers.
+    /// </summary>
+    public static bool KmlShowRadiusCircle
+    {
+        get => ApplicationData.Current.LocalSettings.Values[KmlShowRadiusCircleKey] as bool? ?? true;
+        set => ApplicationData.Current.LocalSettings.Values[KmlShowRadiusCircleKey] = value;
     }
 
     /// <summary>

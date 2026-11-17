@@ -7,7 +7,12 @@ namespace CompassTrackerExplorer.Services;
 /// <summary>
 /// Result of generating a KML document.
 /// </summary>
-public sealed record KmlExportResult(string Kml, int ExportedRows, int SkippedRows);
+public sealed record KmlExportResult(
+    string Kml,
+    int ExportedRows,
+    int SkippedRows,
+    bool GeofenceIncluded,
+    bool RadiusCircleIncluded);
 
 /// <summary>
 /// Builds KML for Google Earth Web from stored radiosonde rows.
@@ -19,11 +24,52 @@ public static class KmlExportService
     public static KmlExportResult CreateKml(
         IReadOnlyList<StoredRadiosondeReading> rows,
         string markerColorHex,
-        GeofenceFilter? geofence = null)
+        SpatialFilter? spatial = null,
+        bool includeGeofence = true,
+        bool includeRadiusCircle = true)
     {
         var exported = 0;
         var skipped = 0;
-        var includeGeofence = geofence is { Vertices.Count: >= 3 };
+
+        var geofence = spatial as GeofenceFilter;
+        var radiusFilter = spatial as RadiusFilter;
+        var drawGeofence = includeGeofence && geofence is { Vertices.Count: >= 3 };
+
+        // What the search-radius circle shows: the exact center and radius of an
+        // applied radius filter, or an estimate from the exported markers.
+        var circleCenter = default(GeoPoint?);
+        var circleRadiusKilometers = 0.0;
+        var circleIsEstimate = false;
+
+        if (includeRadiusCircle)
+        {
+            if (radiusFilter is not null)
+            {
+                circleCenter = new GeoPoint(radiusFilter.CenterLatitude, radiusFilter.CenterLongitude);
+                circleRadiusKilometers = radiusFilter.RadiusKilometers;
+            }
+            else
+            {
+                var markers = new List<GeoPoint>();
+                foreach (var row in rows)
+                {
+                    if (row.Lat is { } latitude && row.Lon is { } longitude)
+                    {
+                        markers.Add(new GeoPoint(latitude, longitude));
+                    }
+                }
+
+                if (GeoMath.GetEnclosingCircle(markers) is { } enclosing)
+                {
+                    circleCenter = enclosing.Center;
+                    circleRadiusKilometers = enclosing.RadiusKilometers;
+                    circleIsEstimate = true;
+                }
+            }
+        }
+
+        var drawCircle = circleCenter is not null && circleRadiusKilometers > 0.0;
+
         var builder = new StringBuilder();
 
         builder.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
@@ -40,7 +86,7 @@ public static class KmlExportService
         builder.AppendLine("      <LabelStyle><scale>0</scale></LabelStyle>");
         builder.AppendLine("    </Style>");
 
-        if (includeGeofence)
+        if (drawGeofence)
         {
             builder.AppendLine("    <Style id=\"geofenceOutline\">");
             builder.AppendLine("      <LineStyle>");
@@ -50,6 +96,16 @@ public static class KmlExportService
             builder.AppendLine("      <PolyStyle>");
             builder.AppendLine($"        <color>{ToTranslucentKmlColor(markerColorHex)}</color>");
             builder.AppendLine("      </PolyStyle>");
+            builder.AppendLine("    </Style>");
+        }
+
+        if (drawCircle)
+        {
+            builder.AppendLine("    <Style id=\"radiusCircle\">");
+            builder.AppendLine("      <LineStyle>");
+            builder.AppendLine($"        <color>{ToKmlColor(markerColorHex)}</color>");
+            builder.AppendLine("        <width>2</width>");
+            builder.AppendLine("      </LineStyle>");
             builder.AppendLine("    </Style>");
         }
 
@@ -112,7 +168,7 @@ public static class KmlExportService
 
         builder.AppendLine("    </Folder>");
 
-        if (includeGeofence)
+        if (drawGeofence)
         {
             builder.AppendLine("    <Folder>");
             builder.AppendLine("      <name>Geofence boundary</name>");
@@ -150,10 +206,55 @@ public static class KmlExportService
             builder.AppendLine("    </Folder>");
         }
 
+        if (drawCircle && circleCenter is { } center)
+        {
+            var circlePoints = GeoMath.CreateCircle(
+                center.Latitude,
+                center.Longitude,
+                circleRadiusKilometers);
+
+            var radiusText =
+                $"{AppSettings.FromKilometers(circleRadiusKilometers):0.##} {AppSettings.UnitsLabel}";
+            var circleName = circleIsEstimate
+                ? $"Search radius (estimate) — {radiusText}"
+                : $"Search radius — {radiusText}";
+            var circleDescription = circleIsEstimate
+                ? $"Approximate area covering the exported markers. Centered at " +
+                  $"{FormatNumber(center.Latitude)}, {FormatNumber(center.Longitude)}; radius {radiusText}."
+                : $"Radius applied to the exported rows. Centered at " +
+                  $"{FormatNumber(center.Latitude)}, {FormatNumber(center.Longitude)}; radius {radiusText}.";
+
+            builder.AppendLine("    <Folder>");
+            builder.AppendLine("      <name>Search radius</name>");
+            builder.AppendLine("      <Placemark>");
+            builder.AppendLine($"        <name>{Escape(circleName)}</name>");
+            builder.AppendLine($"        <description>{Escape(circleDescription)}</description>");
+            builder.AppendLine("        <styleUrl>#radiusCircle</styleUrl>");
+            builder.AppendLine("        <LineString>");
+            builder.AppendLine("          <tessellate>1</tessellate>");
+            builder.AppendLine("          <altitudeMode>clampToGround</altitudeMode>");
+            builder.AppendLine("          <coordinates>");
+
+            var circleRing = new StringBuilder();
+            foreach (var point in circlePoints)
+            {
+                circleRing.Append(FormatNumber(point.Longitude));
+                circleRing.Append(',');
+                circleRing.Append(FormatNumber(point.Latitude));
+                circleRing.Append(",0 ");
+            }
+
+            builder.AppendLine($"            {circleRing.ToString().TrimEnd()}");
+            builder.AppendLine("          </coordinates>");
+            builder.AppendLine("        </LineString>");
+            builder.AppendLine("      </Placemark>");
+            builder.AppendLine("    </Folder>");
+        }
+
         builder.AppendLine("  </Document>");
         builder.AppendLine("</kml>");
 
-        return new KmlExportResult(builder.ToString(), exported, skipped);
+        return new KmlExportResult(builder.ToString(), exported, skipped, drawGeofence, drawCircle);
     }
 
     /// <summary>

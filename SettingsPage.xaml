@@ -77,6 +77,42 @@
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                 BorderThickness="1"
                 CornerRadius="8">
+                <StackPanel Spacing="12">
+                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="KML export overlays" />
+                    <TextBlock
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource BodyTextBlockStyle}"
+                        Text="Choose what the KML export draws around the exported markers."
+                        TextWrapping="Wrap" />
+
+                    <ToggleSwitch
+                        x:Name="GeofenceToggle"
+                        AutomationProperties.AutomationId="KmlShowGeofence"
+                        Header="Include geofence polygon" />
+                    <TextBlock
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="Draws the saved geofence boundary when the export is filtered by a geofence."
+                        TextWrapping="Wrap" />
+
+                    <ToggleSwitch
+                        x:Name="RadiusCircleToggle"
+                        AutomationProperties.AutomationId="KmlShowRadiusCircle"
+                        Header="Include search radius circle" />
+                    <TextBlock
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="Draws the applied radius filter as a circle, or an estimate of the marker search range when no radius filter is active."
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <Border
+                Padding="20"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
                 <StackPanel Spacing="8">
                     <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Filter coordinates" />
                     <TextBlock

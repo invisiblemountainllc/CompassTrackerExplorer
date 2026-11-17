@@ -162,8 +162,13 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            var geofence = filter?.Spatial as GeofenceFilter;
-            var result = KmlExportService.CreateKml(rows, AppSettings.MarkerColor, geofence);
+            var spatial = filter?.Spatial;
+            var result = KmlExportService.CreateKml(
+                rows,
+                AppSettings.MarkerColor,
+                spatial,
+                AppSettings.KmlShowGeofence,
+                AppSettings.KmlShowRadiusCircle);
             await File.WriteAllTextAsync(file.Path, result.Kml, new UTF8Encoding(false));
 
             var message = new StringBuilder();
@@ -175,10 +180,17 @@ public sealed partial class MainWindow : Window
                 : filter.HasAttributes
                     ? $"The export contains only rows matching: {filter.Describe()}."
                     : $"The export contains only rows {filter.Describe()}.");
-            if (geofence is not null)
+            if (result.GeofenceIncluded)
             {
                 message.AppendLine();
                 message.Append("The geofence outline is included so you can see the boundary.");
+            }
+            if (result.RadiusCircleIncluded)
+            {
+                message.AppendLine();
+                message.Append(spatial is RadiusFilter
+                    ? "The applied radius filter is drawn as a circle."
+                    : "A search radius circle is included, estimated from the exported markers.");
             }
             if (result.SkippedRows > 0)
             {

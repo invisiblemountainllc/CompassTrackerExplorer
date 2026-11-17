@@ -210,6 +210,93 @@ public static class GeoMath
         crossesAntimeridian && longitude < 0 ? longitude + 360 : longitude;
 
     private static double DegreesToRadians(double degrees) => degrees * Math.PI / 180.0;
+
+    private static double RadiansToDegrees(double radians) => radians * 180.0 / Math.PI;
+
+    /// <summary>
+    /// Wraps a longitude into the -180..180 range used by WGS 84.
+    /// </summary>
+    private static double NormalizeLongitudeDegrees(double longitude) =>
+        (longitude + 540.0) % 360.0 - 180.0;
+
+    /// <summary>
+    /// Points of a circle on the globe: every point sits at the same great-circle
+    /// distance from the center. The first point is repeated at the end so the
+    /// returned list forms a closed ring.
+    /// </summary>
+    public static IReadOnlyList<GeoPoint> CreateCircle(
+        double centerLatitude,
+        double centerLongitude,
+        double radiusKilometers,
+        int segments = 96)
+    {
+        if (segments < 8)
+        {
+            segments = 8;
+        }
+
+        var points = new List<GeoPoint>(segments + 1);
+        var angularDistance = radiusKilometers / EarthRadiusKilometers;
+        var centerLatitudeRadians = DegreesToRadians(centerLatitude);
+        var centerLongitudeRadians = DegreesToRadians(centerLongitude);
+        var sinCenterLatitude = Math.Sin(centerLatitudeRadians);
+        var cosCenterLatitude = Math.Cos(centerLatitudeRadians);
+        var sinDistance = Math.Sin(angularDistance);
+        var cosDistance = Math.Cos(angularDistance);
+
+        for (var i = 0; i <= segments; i++)
+        {
+            var bearing = 2 * Math.PI * i / segments;
+            var pointLatitude = Math.Asin(
+                sinCenterLatitude * cosDistance +
+                cosCenterLatitude * sinDistance * Math.Cos(bearing));
+            var pointLongitude = centerLongitudeRadians + Math.Atan2(
+                Math.Sin(bearing) * sinDistance * cosCenterLatitude,
+                cosDistance - sinCenterLatitude * Math.Sin(pointLatitude));
+
+            points.Add(new GeoPoint(
+                RadiansToDegrees(pointLatitude),
+                NormalizeLongitudeDegrees(RadiansToDegrees(pointLongitude))));
+        }
+
+        return points;
+    }
+
+    /// <summary>
+    /// A circle that encloses every supplied point: the mean position as the
+    /// center and the greatest great-circle distance to any point as the radius.
+    /// Returns null when the list is empty. Intended for estimating a search area
+    /// from the markers themselves; longitudes are averaged directly, so a set
+    /// that straddles the antimeridian is not handled specially.
+    /// </summary>
+    public static (GeoPoint Center, double RadiusKilometers)? GetEnclosingCircle(
+        IReadOnlyList<GeoPoint> points)
+    {
+        if (points is null || points.Count == 0)
+        {
+            return null;
+        }
+
+        double latitudeSum = 0;
+        double longitudeSum = 0;
+        foreach (var point in points)
+        {
+            latitudeSum += point.Latitude;
+            longitudeSum += point.Longitude;
+        }
+
+        var center = new GeoPoint(latitudeSum / points.Count, longitudeSum / points.Count);
+
+        var radius = 0.0;
+        foreach (var point in points)
+        {
+            radius = Math.Max(
+                radius,
+                DistanceKilometers(center.Latitude, center.Longitude, point.Latitude, point.Longitude));
+        }
+
+        return (center, radius);
+    }
 }
 
 /// <summary>
