@@ -65,6 +65,9 @@ public sealed partial class MainWindow : Window
                 case "geofences":
                     NavigateTo(typeof(GeofencesPage));
                     break;
+                case "managedatabases":
+                    NavigateTo(typeof(ManageDatabasesPage));
+                    break;
                 case "export":
                     await ExportKmlAsync();
                     break;
@@ -109,6 +112,7 @@ public sealed partial class MainWindow : Window
 
         var tag = e.SourcePageType == typeof(DatabasePage) ? "database"
             : e.SourcePageType == typeof(GeofencesPage) ? "geofences"
+            : e.SourcePageType == typeof(ManageDatabasesPage) ? "managedatabases"
             : "import";
         foreach (var item in Nav.MenuItems)
         {

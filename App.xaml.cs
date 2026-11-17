@@ -47,6 +47,7 @@ public partial class App : Application
         try
         {
             await Database.InitializeAsync();
+            await DatabaseArchiveService.InitializeAllAsync();
         }
         catch (Exception ex)
         {

@@ -63,6 +63,15 @@
                 </NavigationViewItem>
 
                 <NavigationViewItem
+                    AutomationProperties.AutomationId="NavManageDatabases"
+                    Content="Manage and Explore Databases"
+                    Tag="managedatabases">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE8B7;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+
+                <NavigationViewItem
                     AutomationProperties.AutomationId="NavExportKml"
                     Content="Export filtered KML"
                     SelectsOnInvoked="False"

@@ -1,0 +1,349 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="CompassTrackerExplorer.ManageDatabasesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="using:CompassTrackerExplorer"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:services="using:CompassTrackerExplorer.Services"
+    mc:Ignorable="d">
+
+    <ScrollViewer>
+        <StackPanel Padding="20,52,20,24" Spacing="12">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Button
+                    VerticalAlignment="Center"
+                    AutomationProperties.AutomationId="ManageDatabasesBackButton"
+                    AutomationProperties.Name="Back to previous page"
+                    Click="BackButton_Click">
+                    <FontIcon FontSize="16" Glyph="&#xE72B;" />
+                </Button>
+
+                <TextBlock
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Style="{StaticResource TitleTextBlockStyle}"
+                    Text="Manage and Explore Databases" />
+
+                <TextBlock
+                    x:Name="CountText"
+                    Grid.Column="2"
+                    VerticalAlignment="Center"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Text="10 archives" />
+            </Grid>
+
+            <InfoBar
+                x:Name="StatusInfoBar"
+                IsClosable="True"
+                IsOpen="False" />
+
+            <Border
+                Padding="16"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <StackPanel Spacing="14">
+                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Copy and compare" />
+
+                    <TextBlock
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="Move or compare radiosonde rows between the main database and the ten archive databases. A row is identified by its sonde id; when a database holds more than one row for a sonde, the row with the latest received time is used."
+                        TextWrapping="Wrap" />
+
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <ComboBox
+                            x:Name="ACombo"
+                            HorizontalAlignment="Stretch"
+                            AutomationProperties.AutomationId="ManageACombo"
+                            AutomationProperties.Name="Source or first database"
+                            DisplayMemberPath="DisplayName"
+                            Header="A"
+                            SelectionChanged="ACombo_SelectionChanged" />
+
+                        <ComboBox
+                            x:Name="BCombo"
+                            Grid.Column="1"
+                            HorizontalAlignment="Stretch"
+                            AutomationProperties.AutomationId="ManageBCombo"
+                            AutomationProperties.Name="Destination or second database"
+                            DisplayMemberPath="DisplayName"
+                            Header="B"
+                            SelectionChanged="BCombo_SelectionChanged" />
+
+                        <ComboBox
+                            x:Name="OperationCombo"
+                            Grid.Column="2"
+                            HorizontalAlignment="Stretch"
+                            AutomationProperties.AutomationId="ManageOperationCombo"
+                            AutomationProperties.Name="Operation"
+                            Header="Operation"
+                            SelectedIndex="0"
+                            SelectionChanged="OperationCombo_SelectionChanged">
+                            <ComboBoxItem Content="Copy A to B" />
+                            <ComboBoxItem Content="Copy B to A" />
+                            <ComboBoxItem Content="Compare A and B" />
+                        </ComboBox>
+                    </Grid>
+
+                    <TextBlock
+                        x:Name="CountsText"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        TextWrapping="Wrap" />
+
+                    <ToggleSwitch
+                        x:Name="ModeToggle"
+                        AutomationProperties.AutomationId="ManageModeToggle"
+                        AutomationProperties.Name="Copy mode"
+                        Header="Copy mode"
+                        OffContent="Append"
+                        OnContent="Overwrite"
+                        Toggled="ModeToggle_Toggled" />
+
+                    <InfoBar
+                        x:Name="OverwriteWarning"
+                        AutomationProperties.AutomationId="ManageOverwriteWarning"
+                        IsClosable="False"
+                        IsOpen="False"
+                        Message="An overwrite of the destination database cannot be undone!"
+                        Severity="Warning"
+                        Title="Overwrite" />
+
+                    <Expander
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Stretch"
+                        Header="Archive names">
+                        <ListView
+                            x:Name="AliasList"
+                            AutomationProperties.Name="Archive names"
+                            MaxHeight="280"
+                            SelectionMode="None">
+                            <ListView.ItemContainerStyle>
+                                <Style TargetType="ListViewItem">
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="MinHeight" Value="0" />
+                                    <Setter Property="Padding" Value="0,4" />
+                                </Style>
+                            </ListView.ItemContainerStyle>
+                            <ListView.ItemTemplate>
+                                <DataTemplate x:DataType="local:ArchiveAliasRow">
+                                    <Grid ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="140" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <TextBlock
+                                            VerticalAlignment="Center"
+                                            Text="{x:Bind PhysicalName, Mode=OneTime}" />
+
+                                        <TextBox
+                                            Grid.Column="1"
+                                            AutomationProperties.Name="Archive alias"
+                                            PlaceholderText="Alias (optional)"
+                                            Text="{x:Bind Alias, Mode=OneTime}"
+                                            TextChanged="AliasBox_TextChanged" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </Expander>
+
+                    <StackPanel
+                        HorizontalAlignment="Right"
+                        Orientation="Horizontal"
+                        Spacing="8">
+                        <Button
+                            x:Name="CancelButton"
+                            AutomationProperties.AutomationId="ManageCancelButton"
+                            AutomationProperties.Name="Cancel and reset"
+                            Click="Cancel_Click"
+                            Content="Cancel" />
+
+                        <Button
+                            x:Name="PerformButton"
+                            AutomationProperties.AutomationId="ManagePerformButton"
+                            AutomationProperties.Name="Perform operation"
+                            Click="PerformOperation_Click"
+                            Content="Perform Operation"
+                            Style="{StaticResource AccentButtonStyle}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border
+                x:Name="ResultsCard"
+                Padding="16"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Visibility="Collapsed">
+                <StackPanel Spacing="10">
+                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Comparison results" />
+
+                    <TextBlock
+                        x:Name="ComparisonSummary"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        TextWrapping="Wrap" />
+
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Spacing="6">
+                            <TextBlock
+                                x:Name="UniqueAHeader"
+                                Style="{StaticResource BodyStrongTextBlockStyle}"
+                                Text="Unique to A" />
+
+                            <ListView
+                                x:Name="UniqueAList"
+                                AutomationProperties.Name="Rows unique to A"
+                                MaxHeight="240"
+                                SelectionMode="None">
+                                <ListView.ItemContainerStyle>
+                                    <Style TargetType="ListViewItem">
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                        <Setter Property="MinHeight" Value="0" />
+                                        <Setter Property="Padding" Value="0,3" />
+                                    </Style>
+                                </ListView.ItemContainerStyle>
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="services:StoredRadiosondeReading">
+                                        <Grid ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="110" />
+                                                <ColumnDefinition Width="150" />
+                                                <ColumnDefinition Width="90" />
+                                                <ColumnDefinition Width="90" />
+                                                <ColumnDefinition Width="72" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <TextBlock
+                                                Text="{x:Bind RadiosondeId, Mode=OneTime}"
+                                                TextTrimming="CharacterEllipsis"
+                                                ToolTipService.ToolTip="{x:Bind RadiosondeId, Mode=OneTime}" />
+                                            <TextBlock
+                                                Grid.Column="1"
+                                                Text="{x:Bind local:ManageDatabasesPage.FormatTime(TimeReceived), Mode=OneTime}" />
+                                            <TextBlock
+                                                Grid.Column="2"
+                                                Text="{x:Bind local:ManageDatabasesPage.FormatCoordinate(Lat), Mode=OneTime}" />
+                                            <TextBlock
+                                                Grid.Column="3"
+                                                Text="{x:Bind local:ManageDatabasesPage.FormatCoordinate(Lon), Mode=OneTime}" />
+                                            <TextBlock
+                                                Grid.Column="4"
+                                                Text="{x:Bind local:ManageDatabasesPage.FormatAltitude(Alt), Mode=OneTime}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                        </StackPanel>
+
+                        <StackPanel
+                            Grid.Column="1"
+                            Spacing="6">
+                            <TextBlock
+                                x:Name="UniqueBHeader"
+                                Style="{StaticResource BodyStrongTextBlockStyle}"
+                                Text="Unique to B" />
+
+                            <ListView
+                                x:Name="UniqueBList"
+                                AutomationProperties.Name="Rows unique to B"
+                                MaxHeight="240"
+                                SelectionMode="None">
+                                <ListView.ItemContainerStyle>
+                                    <Style TargetType="ListViewItem">
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                        <Setter Property="MinHeight" Value="0" />
+                                        <Setter Property="Padding" Value="0,3" />
+                                    </Style>
+                                </ListView.ItemContainerStyle>
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="services:StoredRadiosondeReading">
+                                        <Grid ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="110" />
+                                                <ColumnDefinition Width="150" />
+                                                <ColumnDefinition Width="90" />
+                                                <ColumnDefinition Width="90" />
+                                                <ColumnDefinition Width="72" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <TextBlock
+                                                Text="{x:Bind RadiosondeId, Mode=OneTime}"
+                                                TextTrimming="CharacterEllipsis"
+                                                ToolTipService.ToolTip="{x:Bind RadiosondeId, Mode=OneTime}" />
+                                            <TextBlock
+                                                Grid.Column="1"
+                                                Text="{x:Bind local:ManageDatabasesPage.FormatTime(TimeReceived), Mode=OneTime}" />
+                                            <TextBlock
+                                                Grid.Column="2"
+                                                Text="{x:Bind local:ManageDatabasesPage.FormatCoordinate(Lat), Mode=OneTime}" />
+                                            <TextBlock
+                                                Grid.Column="3"
+                                                Text="{x:Bind local:ManageDatabasesPage.FormatCoordinate(Lon), Mode=OneTime}" />
+                                            <TextBlock
+                                                Grid.Column="4"
+                                                Text="{x:Bind local:ManageDatabasesPage.FormatAltitude(Alt), Mode=OneTime}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel
+                        x:Name="MergePanel"
+                        Orientation="Horizontal"
+                        Spacing="12">
+                        <ComboBox
+                            x:Name="MergeCombo"
+                            MinWidth="260"
+                            AutomationProperties.AutomationId="ManageMergeCombo"
+                            AutomationProperties.Name="Merge action"
+                            Header="Merge action"
+                            SelectedIndex="0">
+                            <ComboBoxItem Content="Merge uniques into A" />
+                            <ComboBoxItem Content="Merge uniques into B" />
+                            <ComboBoxItem Content="Exclude uniques from A" />
+                            <ComboBoxItem Content="Exclude uniques from B" />
+                        </ComboBox>
+
+                        <Button
+                            x:Name="CommitMergeButton"
+                            VerticalAlignment="Bottom"
+                            AutomationProperties.AutomationId="ManageCommitMergeButton"
+                            AutomationProperties.Name="Commit merger operation"
+                            Click="CommitMerge_Click"
+                            Content="Commit merger operation"
+                            Style="{StaticResource AccentButtonStyle}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

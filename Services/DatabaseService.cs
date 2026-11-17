@@ -605,6 +605,91 @@ public sealed class DatabaseService
         return await command.ExecuteNonQueryAsync() > 0;
     }
 
+    /// <summary>
+    /// Returns the distinct sonde ids stored, used to keep an append from
+    /// introducing duplicate sonde ids.
+    /// </summary>
+    public async Task<IReadOnlySet<string>> GetRadiosondeIdsAsync()
+    {
+        await using var connection = await OpenConnectionAsync();
+
+        var command = connection.CreateCommand();
+        command.CommandText = "SELECT DISTINCT RadiosondeId FROM RadiosondeReadings;";
+
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            ids.Add(reader.GetString(0));
+        }
+
+        return ids;
+    }
+
+    /// <summary>
+    /// Deletes every radiosonde row whose sonde id is in the supplied set and
+    /// returns the number of rows removed. Ids are chunked so the statement
+    /// stays within SQLite's parameter limit.
+    /// </summary>
+    public async Task<int> DeleteRadiosondeReadingsBySondeIdsAsync(
+        IReadOnlyCollection<string> sondeIds)
+    {
+        if (sondeIds.Count == 0)
+        {
+            return 0;
+        }
+
+        await using var connection = await OpenConnectionAsync();
+        using var transaction = connection.BeginTransaction();
+
+        const int chunkSize = 400;
+        var deleted = 0;
+        var chunk = new List<string>(chunkSize);
+
+        foreach (var id in sondeIds)
+        {
+            chunk.Add(id);
+            if (chunk.Count == chunkSize)
+            {
+                deleted += await DeleteSondeIdChunkAsync(connection, transaction, chunk);
+                chunk.Clear();
+            }
+        }
+
+        if (chunk.Count > 0)
+        {
+            deleted += await DeleteSondeIdChunkAsync(connection, transaction, chunk);
+        }
+
+        transaction.Commit();
+        return deleted;
+    }
+
+    private static async Task<int> DeleteSondeIdChunkAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        IReadOnlyList<string> ids)
+    {
+        var command = connection.CreateCommand();
+        command.Transaction = transaction;
+
+        var names = new StringBuilder();
+        for (var i = 0; i < ids.Count; i++)
+        {
+            if (i > 0)
+            {
+                names.Append(", ");
+            }
+
+            var parameter = $"$id{i}";
+            names.Append(parameter);
+            command.Parameters.AddWithValue(parameter, ids[i]);
+        }
+
+        command.CommandText = $"DELETE FROM RadiosondeReadings WHERE RadiosondeId IN ({names});";
+        return await command.ExecuteNonQueryAsync();
+    }
+
     private static StoredRadiosondeReading ReadStoredRow(SqliteDataReader reader) =>
         new(
             reader.GetInt64(0),
