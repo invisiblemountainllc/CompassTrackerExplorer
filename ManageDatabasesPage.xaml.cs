@@ -178,13 +178,19 @@ public sealed partial class ManageDatabasesPage : Page
             return;
         }
 
+        var operation = (DatabaseOperation)Math.Max(0, OperationCombo.SelectedIndex);
+
+        if (operation is DatabaseOperation.CheckDuplicatesA or DatabaseOperation.CheckDuplicatesB)
+        {
+            await RunDuplicateCheckAsync(operation == DatabaseOperation.CheckDuplicatesA ? a : b);
+            return;
+        }
+
         if (a.ArchiveIndex == b.ArchiveIndex)
         {
             ShowStatus(InfoBarSeverity.Warning, "Choose different databases", "A and B must be different.");
             return;
         }
-
-        var operation = (DatabaseOperation)Math.Max(0, OperationCombo.SelectedIndex);
 
         try
         {
@@ -307,6 +313,71 @@ public sealed partial class ManageDatabasesPage : Page
         {
             _busy = false;
             PerformButton.IsEnabled = true;
+        }
+    }
+
+    private async Task RunDuplicateCheckAsync(DatabaseOption option)
+    {
+        _busy = true;
+        PerformButton.IsEnabled = false;
+        CommitMergeButton.IsEnabled = false;
+
+        try
+        {
+            var label = GetLabel(option);
+            var rows = await GetService(option).GetRadiosondeReadingsAsync(int.MaxValue);
+            var duplicates = DatabaseOperations.FindDuplicateRows(rows);
+            var count = duplicates.DuplicateRowCount;
+            var idCount = duplicates.DuplicateSondeIdCount;
+
+            if (count == 0)
+            {
+                ShowStatus(
+                    InfoBarSeverity.Success,
+                    "No duplicates found",
+                    $"\"{label}\" has no duplicate sonde ids.");
+                return;
+            }
+
+            var entryWord = count == 1 ? "entry" : "entries";
+            var idWord = idCount == 1 ? "id" : "ids";
+            var confirmed = await ConfirmAsync(
+                "Delete duplicate entries?",
+                $"Found {count:N0} duplicate {entryWord} across {idCount:N0} sonde {idWord} " +
+                $"in \"{label}\". The entry with the latest received time will be kept; " +
+                "if times match, the latest row is kept. " +
+                $"Delete the other {count:N0} row(s)? This cannot be undone.",
+                "Delete duplicates");
+
+            if (!confirmed)
+            {
+                ShowStatus(
+                    InfoBarSeverity.Informational,
+                    "Duplicate check complete",
+                    $"Found {count:N0} duplicate {entryWord} in \"{label}\". No rows were deleted.");
+                return;
+            }
+
+            var deleted = await GetService(option).DeleteRadiosondeReadingsByIdsAsync(
+                duplicates.RowsToDelete.Select(row => row.Id).ToList());
+
+            ClearComparison();
+            await UpdateCountsAsync();
+            ShowStatus(
+                InfoBarSeverity.Success,
+                "Duplicates removed",
+                $"Deleted {deleted:N0} duplicate row(s) from \"{label}\"; " +
+                "kept the newest row for each sonde id.");
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(InfoBarSeverity.Error, "Duplicate check failed", ex.Message);
+        }
+        finally
+        {
+            _busy = false;
+            PerformButton.IsEnabled = true;
+            CommitMergeButton.IsEnabled = true;
         }
     }
 
@@ -605,7 +676,9 @@ public sealed partial class ManageDatabasesPage : Page
     {
         CopyAToB,
         CopyBToA,
-        Compare
+        Compare,
+        CheckDuplicatesA,
+        CheckDuplicatesB
     }
 
     private enum MergeAction

@@ -768,6 +768,69 @@ public sealed class DatabaseService
         return deleted;
     }
 
+    /// <summary>
+    /// Deletes radiosonde rows with the supplied database ids and returns the
+    /// number removed. Ids are chunked so the statement stays within SQLite's
+    /// parameter limit.
+    /// </summary>
+    public async Task<int> DeleteRadiosondeReadingsByIdsAsync(IReadOnlyCollection<long> ids)
+    {
+        if (ids.Count == 0)
+        {
+            return 0;
+        }
+
+        await using var connection = await OpenConnectionAsync();
+        using var transaction = connection.BeginTransaction();
+
+        const int chunkSize = 400;
+        var deleted = 0;
+        var chunk = new List<long>(chunkSize);
+
+        foreach (var id in ids)
+        {
+            chunk.Add(id);
+            if (chunk.Count == chunkSize)
+            {
+                deleted += await DeleteRowIdChunkAsync(connection, transaction, chunk);
+                chunk.Clear();
+            }
+        }
+
+        if (chunk.Count > 0)
+        {
+            deleted += await DeleteRowIdChunkAsync(connection, transaction, chunk);
+        }
+
+        transaction.Commit();
+        return deleted;
+    }
+
+    private static async Task<int> DeleteRowIdChunkAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        IReadOnlyList<long> ids)
+    {
+        var command = connection.CreateCommand();
+        command.Transaction = transaction;
+
+        var names = new StringBuilder();
+        for (var i = 0; i < ids.Count; i++)
+        {
+            if (i > 0)
+            {
+                names.Append(", ");
+            }
+
+            var parameter = $"$id{i}";
+            names.Append(parameter);
+            command.Parameters.AddWithValue(parameter, ids[i]);
+        }
+
+        command.CommandText = $"DELETE FROM RadiosondeReadings WHERE Id IN ({names});";
+        return await command.ExecuteNonQueryAsync();
+    }
+
     private static async Task<int> DeleteSondeIdChunkAsync(
         SqliteConnection connection,
         SqliteTransaction transaction,

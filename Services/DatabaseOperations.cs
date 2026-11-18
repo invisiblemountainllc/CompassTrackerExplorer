@@ -58,6 +58,33 @@ public static class DatabaseOperations
     }
 
     /// <summary>
+    /// Finds the rows that must be deleted to leave one row per sonde id. The
+    /// row with the latest received time is kept; rows without a received time
+    /// rank below any timestamp, and ties keep the row with the larger id
+    /// (the latest inserted entry).
+    /// </summary>
+    public static DuplicateRows FindDuplicateRows(
+        IReadOnlyList<StoredRadiosondeReading> rows)
+    {
+        var duplicateGroups = rows
+            .GroupBy(row => row.RadiosondeId, StringComparer.Ordinal)
+            .Where(group => group.Count() > 1)
+            .Select(group => new
+            {
+                Rows = group.ToList(),
+                Keep = group.Aggregate((best, row) => IsNewer(row, best) ? row : best)
+            })
+            .ToList();
+
+        var toDelete = duplicateGroups
+            .SelectMany(group => group.Rows.Where(row => row.Id != group.Keep.Id))
+            .OrderByDescending(row => row.Id)
+            .ToList();
+
+        return new DuplicateRows(toDelete, duplicateGroups.Count);
+    }
+
+    /// <summary>
     /// The rows whose sonde id is not already present in the destination, so an
     /// append never introduces a duplicate sonde id.
     /// </summary>
@@ -130,6 +157,17 @@ public static class DatabaseOperations
             ? candidate > current
             : candidateIndex < currentIndex;
     }
+}
+
+/// <summary>
+/// The rows to delete to remove duplicate sonde ids, plus how many sonde ids
+/// had more than one row.
+/// </summary>
+public sealed record DuplicateRows(
+    IReadOnlyList<StoredRadiosondeReading> RowsToDelete,
+    int DuplicateSondeIdCount)
+{
+    public int DuplicateRowCount => RowsToDelete.Count;
 }
 
 /// <summary>
