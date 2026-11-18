@@ -31,6 +31,33 @@ public static class DatabaseOperations
     }
 
     /// <summary>
+    /// Reduces freshly imported readings to one per sonde id, keeping the row
+    /// with the latest received time. Rows without a received time rank below
+    /// any timestamp; ties keep the first row in the supplied order.
+    /// </summary>
+    public static IReadOnlyList<RadiosondeReading> DedupeIncomingBySondeId(
+        IReadOnlyList<RadiosondeReading> readings)
+    {
+        ArgumentNullException.ThrowIfNull(readings);
+
+        var best = new Dictionary<string, (int Index, RadiosondeReading Row)>(StringComparer.Ordinal);
+        for (var index = 0; index < readings.Count; index++)
+        {
+            var row = readings[index];
+            if (!best.TryGetValue(row.RadiosondeId, out var current) ||
+                IsNewer(row.TimeReceived, index, current.Row.TimeReceived, current.Index))
+            {
+                best[row.RadiosondeId] = (index, row);
+            }
+        }
+
+        return best.Values
+            .OrderBy(entry => entry.Index)
+            .Select(entry => entry.Row)
+            .ToList();
+    }
+
+    /// <summary>
     /// The rows whose sonde id is not already present in the destination, so an
     /// append never introduces a duplicate sonde id.
     /// </summary>
@@ -88,6 +115,20 @@ public static class DatabaseOperations
         return candidateTime != currentTime
             ? candidateTime > currentTime
             : candidate.Id > current.Id;
+    }
+
+    private static bool IsNewer(
+        DateTimeOffset? candidateTime,
+        int candidateIndex,
+        DateTimeOffset? currentTime,
+        int currentIndex)
+    {
+        var candidate = candidateTime ?? DateTimeOffset.MinValue;
+        var current = currentTime ?? DateTimeOffset.MinValue;
+
+        return candidate != current
+            ? candidate > current
+            : candidateIndex < currentIndex;
     }
 }
 

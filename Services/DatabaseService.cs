@@ -209,6 +209,85 @@ public sealed class DatabaseService
     }
 
     /// <summary>
+    /// Appends imported readings by sonde id. A reading that is new is inserted;
+    /// one whose received time is newer than the stored row replaces every row
+    /// for that sonde id; identical or older duplicates are left untouched.
+    /// All decisions and writes happen in one transaction.
+    /// </summary>
+    public async Task<RadiosondeMergeResult> MergeRadiosondeReadingsAsync(
+        IReadOnlyList<RadiosondeReading> readings)
+    {
+        ArgumentNullException.ThrowIfNull(readings);
+
+        var incoming = DatabaseOperations.DedupeIncomingBySondeId(readings);
+        if (incoming.Count == 0)
+        {
+            return new RadiosondeMergeResult(0, 0, 0);
+        }
+
+        await using var connection = await OpenConnectionAsync();
+        using var transaction = connection.BeginTransaction();
+
+        var findCommand = connection.CreateCommand();
+        findCommand.Transaction = transaction;
+        findCommand.CommandText =
+            "SELECT Id, TimeReceived FROM RadiosondeReadings WHERE RadiosondeId = $id;";
+        var findId = findCommand.Parameters.Add("$id", SqliteType.Text);
+
+        var deleteCommand = connection.CreateCommand();
+        deleteCommand.Transaction = transaction;
+        deleteCommand.CommandText =
+            "DELETE FROM RadiosondeReadings WHERE RadiosondeId = $id;";
+        var deleteId = deleteCommand.Parameters.Add("$id", SqliteType.Text);
+
+        var added = 0;
+        var updated = 0;
+        var unchanged = 0;
+
+        foreach (var reading in incoming)
+        {
+            findId.Value = reading.RadiosondeId;
+            var rowCount = 0;
+            DateTimeOffset? storedTime = null;
+
+            await using (var reader = await findCommand.ExecuteReaderAsync())
+            {
+                while (await reader.ReadAsync())
+                {
+                    rowCount++;
+                    var time = GetNullableTimestamp(reader, 1);
+                    if (storedTime is null || (time is not null && time > storedTime))
+                    {
+                        storedTime = time;
+                    }
+                }
+            }
+
+            if (rowCount > 0 && !IsNewer(reading.TimeReceived, storedTime))
+            {
+                unchanged++;
+                continue;
+            }
+
+            if (rowCount > 0)
+            {
+                deleteId.Value = reading.RadiosondeId;
+                await deleteCommand.ExecuteNonQueryAsync();
+                updated++;
+            }
+            else
+            {
+                added++;
+            }
+
+            await InsertRadiosondeReadingsAsync(connection, transaction, new[] { reading });
+        }
+
+        transaction.Commit();
+        return new RadiosondeMergeResult(added, updated, unchanged);
+    }
+
+    /// <summary>
     /// Deletes every stored radiosonde row and inserts the supplied rows in a
     /// single transaction, so a failure leaves the previous data untouched.
     /// </summary>
@@ -733,6 +812,9 @@ public sealed class DatabaseService
             reader.GetInt64(14) != 0);
 
 
+    private static bool IsNewer(DateTimeOffset? candidate, DateTimeOffset? current) =>
+        candidate is not null && (current is null || candidate > current);
+
     private static long? ToDb(bool? value) => value is null ? null : value.Value ? 1L : 0L;
 
     private static bool? GetNullableBool(SqliteDataReader reader, int ordinal) =>
@@ -800,6 +882,11 @@ public sealed record StoredRadiosondeReading(
     string? Type,
     bool Favorites,
     bool MarkDelete);
+
+/// <summary>
+/// Outcome of merging imported readings into the main database.
+/// </summary>
+public sealed record RadiosondeMergeResult(int Added, int Updated, int Unchanged);
 
 /// <summary>
 /// A saved geofence without its vertices, used for pickers and lists.

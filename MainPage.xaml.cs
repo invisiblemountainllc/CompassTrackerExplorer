@@ -122,20 +122,41 @@ public sealed partial class MainPage : Page
             }
 
             var replace = QueryModeSelector.SelectedIndex == 1;
+            RadiosondeMergeResult? merge = null;
             if (replace)
             {
                 await App.Database.ReplaceRadiosondeReadingsAsync(result.Readings);
             }
             else
             {
-                await App.Database.AddRadiosondeReadingsAsync(result.Readings);
+                merge = await App.Database.MergeRadiosondeReadingsAsync(result.Readings);
             }
 
             await RefreshTotalAsync();
             SaveQuerySettings();
 
-            var message =
-                $"{(replace ? "Replaced the database with" : "Imported")} {result.Readings.Count:N0} radiosonde rows from SondeHub.";
+            static string Count(int value, string singular, string plural) =>
+                $"{value:N0} {(value == 1 ? singular : plural)}";
+
+            var message = replace
+                ? $"Replaced the database with {Count(result.Readings.Count, "radiosonde row", "radiosonde rows")} from SondeHub."
+                : $"{Count(merge!.Added, "new unique entry added", "new unique entries added")} to the database from SondeHub.";
+            if (merge is { } summary)
+            {
+                var details = new List<string>();
+                if (summary.Updated > 0)
+                {
+                    details.Add($"{Count(summary.Updated, "existing entry updated", "existing entries updated")} with newer data");
+                }
+                if (summary.Unchanged > 0)
+                {
+                    details.Add(Count(summary.Unchanged, "duplicate or older entry skipped", "duplicate or older entries skipped"));
+                }
+                if (details.Count > 0)
+                {
+                    message += $" {string.Join(", ", details)}.";
+                }
+            }
             if (result.SkippedSondes > 0)
             {
                 message += $" Skipped {result.SkippedSondes:N0} radiosondes. {string.Join(" ", result.Errors.Take(3))}";
