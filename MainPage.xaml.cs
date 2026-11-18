@@ -18,9 +18,14 @@ public sealed partial class MainPage : Page
     /// </summary>
     private const int MaxSondeHubLimit = 200;
 
+    private readonly DatePartsInput _fromDate;
+    private readonly DatePartsInput _toDate;
+
     public MainPage()
     {
         InitializeComponent();
+        _fromDate = new DatePartsInput(FromMonthBox, FromDayBox, FromYearBox);
+        _toDate = new DatePartsInput(ToMonthBox, ToDayBox, ToYearBox);
         LoadQuerySettings();
         Loaded += MainPage_Loaded;
     }
@@ -152,6 +157,12 @@ public sealed partial class MainPage : Page
         }
     }
 
+    private void FromDatePart_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) =>
+        _fromDate.UpdateDayMaximum(sender, args.NewValue);
+
+    private void ToDatePart_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) =>
+        _toDate.UpdateDayMaximum(sender, args.NewValue);
+
     /// <summary>
     /// Reads the query form, validating the combinations SondeHub rejects.
     /// Returns null (after showing a message) when the form is inconsistent.
@@ -180,8 +191,8 @@ public sealed partial class MainPage : Page
             return null;
         }
 
-        var from = ToUtcStartOfDay(ReadDate(QueryFromDatePicker));
-        var to = ToUtcDateAtCurrentTime(ReadDate(QueryToDatePicker));
+        var from = ToUtcStartOfDay(_fromDate.Read());
+        var to = ToUtcDateAtCurrentTime(_toDate.Read());
         if (from > to)
         {
             ShowStatus(
@@ -213,8 +224,8 @@ public sealed partial class MainPage : Page
         QueryLimitBox.Value = AppSettings.SondeHubLimit ?? double.NaN;
 
         var today = DateOnly.FromDateTime(DateTime.Now);
-        QueryFromDatePicker.Date = ToPickerDate(AppSettings.SondeHubFrom ?? today.AddDays(-1));
-        QueryToDatePicker.Date = ToPickerDate(AppSettings.SondeHubTo ?? today);
+        _fromDate.Set(AppSettings.SondeHubFrom ?? today.AddDays(-1));
+        _toDate.Set(AppSettings.SondeHubTo ?? today);
 
         QueryDistanceBox.Header = $"Distance ({AppSettings.UnitsLabel})";
         QueryDistanceBox.PlaceholderText = AppSettings.Units == DistanceUnit.Miles ? "50" : "80";
@@ -230,24 +241,99 @@ public sealed partial class MainPage : Page
         AppSettings.SondeHubLimit = ReadNumber(QueryLimitBox) is { } limit
             ? Math.Clamp((int)Math.Round(limit), 1, MaxSondeHubLimit)
             : null;
-        AppSettings.SondeHubFrom = ReadDate(QueryFromDatePicker);
-        AppSettings.SondeHubTo = ReadDate(QueryToDatePicker);
+        AppSettings.SondeHubFrom = _fromDate.Read();
+        AppSettings.SondeHubTo = _toDate.Read();
     }
 
     private static double? ReadNumber(NumberBox box) =>
         double.IsNaN(box.Value) ? null : box.Value;
 
-    private static DateOnly ReadDate(DatePicker datePicker) =>
-        DateOnly.FromDateTime(datePicker.Date.Date);
+    /// <summary>
+    /// A date entered as separate month, day, and year fields. Each field can be
+    /// scrolled or typed; the day limit follows the chosen month and year so
+    /// February honors leap years.
+    /// </summary>
+    private sealed class DatePartsInput
+    {
+        private readonly NumberBox _month;
+        private readonly NumberBox _day;
+        private readonly NumberBox _year;
+        private bool _updating;
+
+        public DatePartsInput(NumberBox month, NumberBox day, NumberBox year)
+        {
+            _month = month;
+            _day = day;
+            _year = year;
+        }
+
+        public DateOnly Read()
+        {
+            var year = ReadInt(_year, DateTime.Now.Year);
+            var month = ReadInt(_month, 1);
+            var day = Math.Min(ReadInt(_day, 1), DateTime.DaysInMonth(year, month));
+            return new DateOnly(year, month, day);
+        }
+
+        public void Set(DateOnly date)
+        {
+            _updating = true;
+            try
+            {
+                _year.Value = date.Year;
+                _month.Value = date.Month;
+                ApplyDayMaximum(date.Year, date.Month);
+                _day.Value = date.Day;
+            }
+            finally
+            {
+                _updating = false;
+            }
+        }
+
+        public void UpdateDayMaximum(NumberBox sender, double newValue)
+        {
+            if (_updating || double.IsNaN(newValue))
+            {
+                return;
+            }
+
+            if (ReferenceEquals(sender, _year))
+            {
+                ApplyDayMaximum(ClampToInt(newValue, _year), ReadInt(_month, 1));
+            }
+            else if (ReferenceEquals(sender, _month))
+            {
+                ApplyDayMaximum(ReadInt(_year, DateTime.Now.Year), ClampToInt(newValue, _month));
+            }
+        }
+
+        private void ApplyDayMaximum(int year, int month)
+        {
+            var maxDay = DateTime.DaysInMonth(year, month);
+            _day.Maximum = maxDay;
+
+            if (ReadInt(_day, 1) > maxDay)
+            {
+                _day.Value = maxDay;
+            }
+        }
+    }
 
     /// <summary>
-    /// Presents a date in the picker without shifting it across time zones.
+    /// Reads a whole number from either the text currently typed into the box or
+    /// its evaluated value, clamped to the box's allowed range.
     /// </summary>
-    private static DateTimeOffset ToPickerDate(DateOnly date)
+    private static int ReadInt(NumberBox box, int fallback)
     {
-        var local = date.ToDateTime(TimeOnly.MinValue);
-        return new DateTimeOffset(local, TimeZoneInfo.Local.GetUtcOffset(local));
+        var value = int.TryParse(box.Text, NumberStyles.Integer, CultureInfo.CurrentCulture, out var typed)
+            ? typed
+            : double.IsNaN(box.Value) ? fallback : (int)Math.Round(box.Value);
+        return Math.Clamp(value, (int)box.Minimum, (int)box.Maximum);
     }
+
+    private static int ClampToInt(double value, NumberBox box) =>
+        Math.Clamp((int)Math.Round(value), (int)box.Minimum, (int)box.Maximum);
 
     /// <summary>
     /// The start of the chosen day in UTC, used as the query's "from" value.

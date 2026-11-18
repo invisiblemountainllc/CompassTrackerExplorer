@@ -158,20 +158,102 @@
                             PlaceholderText="8"
                             SpinButtonPlacementMode="Compact" />
 
-                        <DatePicker
-                            x:Name="QueryFromDatePicker"
+                        <StackPanel
                             Grid.Row="1"
                             Grid.Column="0"
                             Grid.ColumnSpan="2"
-                            AutomationProperties.AutomationId="QueryFromDate"
-                            Header="Received from (00:00 UTC)" />
-                        <DatePicker
-                            x:Name="QueryToDatePicker"
+                            Spacing="4">
+                            <TextBlock
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Text="Received from (00:00 UTC)" />
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <NumberBox
+                                    x:Name="FromMonthBox"
+                                    AutomationProperties.AutomationId="FromMonth"
+                                    Header="Month"
+                                    Maximum="12"
+                                    Minimum="1"
+                                    SmallChange="1"
+                                    SpinButtonPlacementMode="Inline"
+                                    ValidationMode="InvalidInputOverwritten"
+                                    ValueChanged="FromDatePart_ValueChanged" />
+                                <NumberBox
+                                    x:Name="FromDayBox"
+                                    Grid.Column="1"
+                                    AutomationProperties.AutomationId="FromDay"
+                                    Header="Day"
+                                    Maximum="31"
+                                    Minimum="1"
+                                    SmallChange="1"
+                                    SpinButtonPlacementMode="Inline"
+                                    ValidationMode="InvalidInputOverwritten" />
+                                <NumberBox
+                                    x:Name="FromYearBox"
+                                    Grid.Column="2"
+                                    AutomationProperties.AutomationId="FromYear"
+                                    Header="Year"
+                                    Maximum="2100"
+                                    Minimum="1900"
+                                    SmallChange="1"
+                                    SpinButtonPlacementMode="Inline"
+                                    ValidationMode="InvalidInputOverwritten"
+                                    ValueChanged="FromDatePart_ValueChanged" />
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel
                             Grid.Row="1"
                             Grid.Column="2"
                             Grid.ColumnSpan="2"
-                            AutomationProperties.AutomationId="QueryToDate"
-                            Header="Received to (current UTC time)" />
+                            Spacing="4">
+                            <TextBlock
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Text="Received to (current UTC time)" />
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <NumberBox
+                                    x:Name="ToMonthBox"
+                                    AutomationProperties.AutomationId="ToMonth"
+                                    Header="Month"
+                                    Maximum="12"
+                                    Minimum="1"
+                                    SmallChange="1"
+                                    SpinButtonPlacementMode="Inline"
+                                    ValidationMode="InvalidInputOverwritten"
+                                    ValueChanged="ToDatePart_ValueChanged" />
+                                <NumberBox
+                                    x:Name="ToDayBox"
+                                    Grid.Column="1"
+                                    AutomationProperties.AutomationId="ToDay"
+                                    Header="Day"
+                                    Maximum="31"
+                                    Minimum="1"
+                                    SmallChange="1"
+                                    SpinButtonPlacementMode="Inline"
+                                    ValidationMode="InvalidInputOverwritten" />
+                                <NumberBox
+                                    x:Name="ToYearBox"
+                                    Grid.Column="2"
+                                    AutomationProperties.AutomationId="ToYear"
+                                    Header="Year"
+                                    Maximum="2100"
+                                    Minimum="1900"
+                                    SmallChange="1"
+                                    SpinButtonPlacementMode="Inline"
+                                    ValidationMode="InvalidInputOverwritten"
+                                    ValueChanged="ToDatePart_ValueChanged" />
+                            </Grid>
+                        </StackPanel>
 
                         <RadioButtons
                             x:Name="QueryModeSelector"
