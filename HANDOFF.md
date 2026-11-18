@@ -2,9 +2,9 @@
 
 ## Changes in This Session
 
-Three feature changes shipped since the last handoff: two SondeHub import
-improvements on the main page and KML marker/import support on the Geofences
-page.
+Four feature changes shipped since the last handoff: two SondeHub import
+improvements on the main page, KML marker/import support on the Geofences
+page, and duplicate checks on Manage and Explore Databases.
 
 ### 1. Separate Month/Day/Year query date fields — `8850591`
 
@@ -76,6 +76,29 @@ Committed as `bb3652d` — "Add geofence vertex markers and KML import".
   (SHA256 `8C52F3640EBC9AF53345A591B81428D2D30A2D2B9DF505652CD5149FB59774CC`,
   sidecar verified).
 
+### 4. Duplicate checks on Manage and Explore Databases — `d37599d`
+
+Committed as `d37599d` — "Add duplicate checks to Manage and Explore Databases".
+
+- `ManageDatabasesPage.xaml`: added **Check A for duplicates** and **Check B for
+  duplicates** to the operation dropdown; the card description now mentions
+  duplicate checks.
+- `ManageDatabasesPage.xaml.cs`: `RunDuplicateCheckAsync()` reads the selected A
+  or B database, reports the number of duplicate entries and affected sonde ids,
+  then asks for confirmation before deleting. Cancel leaves rows untouched; a
+  database with no duplicates reports success. The A/B "must be different" rule
+  applies only to copy/compare operations.
+- `Services/DatabaseOperations.cs`: `FindDuplicateRows()` groups by
+  `RadiosondeId`, returns the rows to delete, and keeps the row with the latest
+  `TimeReceived`; ties keep the larger row id (the latest inserted entry), and
+  a timestamp outranks a null time.
+- `Services/DatabaseService.cs`: `DeleteRadiosondeReadingsByIdsAsync()` deletes
+  the selected row ids in chunks inside one transaction.
+- Backup:
+  `D:\CompassTrackerExplorer-Backups\CompassTrackerExplorer-backup-20261117-175524.zip`
+  (SHA256 `8B58D1BBFF80ACDD9C8C51259F514BB175FDB3F1BC31F962FBC3A018375B85FA`,
+  sidecar verified).
+
 ### Documentation
 
 - `f762bee` — "Update handoff notes for SondeHub import changes"
@@ -87,9 +110,11 @@ Committed as `bb3652d` — "Add geofence vertex markers and KML import".
 - `dotnet build`: 0 warnings, 0 errors after each change, including the KML work.
 - Offline harness (`%TEMP%\opencode\dbtest`): all checks pass, including the new
   cases for new / identical / newer / older / duplicate-incoming / null-time
-  merges and the KML cases (vertex markers in both generators, `ImportedKML`
+  merges, the KML cases (vertex markers in both generators, `ImportedKML`
   naming, polygon-only and point-placemark parsing, invalid/empty/too-few-point
-  rejection); final run ended with `ALL CHECKS PASSED`.
+  rejection), and duplicate detection/deletion (three duplicate rows across two
+  ids, latest-tie and timestamp-over-null winners); final run ended with
+  `ALL CHECKS PASSED`.
 - Live `winapp ui`: single-row SondeHub queries repeatedly reported `0 new
   unique entries ... 1 duplicate or older entry skipped` and left the main
   database at 564 rows. The singular wording was re-checked after the final
@@ -99,6 +124,12 @@ Committed as `bb3652d` — "Add geofence vertex markers and KML import".
   `ImportedKML20261117-174152` with 14 vertices (the closing duplicate was
   dropped) and opened it in the editor. Database and settings were restored to
   the original two geofences afterward.
+- Live `winapp ui` for duplicate checks: an archive with three injected rows
+  for one id reported "Found 2 duplicate entries across 1 sonde id" and, after
+  confirmation, deleted two rows and kept the latest tied row; a re-check
+  reported no duplicates. Checking A found 8 duplicate entries across 3 sonde
+  ids in the real Main DB; the deletion was canceled, so no live rows were
+  deleted. All live databases/settings were restored after testing.
 
 ## Previous Session (committed as `7cd9a3c`)
 
@@ -194,5 +225,6 @@ Committed as `4f614c9` — "Add Fence in/out geofence filter and fence KML expor
 - [x] Separate Month/Day/Year SondeHub query date fields — shipped in `8850591`, backed up.
 - [x] Deduplicate SondeHub Add-to-database imports — shipped in `3826fc0`, backed up.
 - [x] Geofence KML vertex markers and "Import from KML" — shipped in `bb3652d`, backed up.
-- [x] HANDOFF.md updated for SondeHub and KML work — documentation-only commits.
+- [x] Check A/B for duplicates on Manage and Explore Databases — shipped in `d37599d`, backed up.
+- [x] HANDOFF.md updated for SondeHub, KML, and duplicate-check work — documentation-only commits.
 - [ ] Add your next task here
