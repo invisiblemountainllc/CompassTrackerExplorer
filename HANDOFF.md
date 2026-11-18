@@ -2,7 +2,9 @@
 
 ## Changes in This Session
 
-Two SondeHub import improvements shipped on the main page.
+Three feature changes shipped since the last handoff: two SondeHub import
+improvements on the main page and KML marker/import support on the Geofences
+page.
 
 ### 1. Separate Month/Day/Year query date fields — `8850591`
 
@@ -47,16 +49,56 @@ Committed as `3826fc0` — "Deduplicate SondeHub imports when adding to database
   (SHA256 `A4B412674BB18799FAFF682F573030AFEDEA6AF306675D3DD639093C755479ED`,
   sidecar verified against the zip).
 
+### 3. Geofence KML vertex markers and KML import — `bb3652d`
+
+Committed as `bb3652d` — "Add geofence vertex markers and KML import".
+
+- `Services/KmlExportService.cs`: both KML generators (`CreateKml` and
+  `CreateGeofenceKml`) now emit a `#geofenceVertex` icon style plus one
+  `<Placemark>` per geofence vertex (`Vertex 1`, `Vertex 2`, ...), so Google
+  Earth Web shows the corners as markers instead of only the enclosed polygon.
+- `GeofencesPage.xaml`: added an **Import from KML** button beside **New
+  geofence**.
+- `GeofencesPage.xaml.cs`: `ImportKml_Click` opens a `FileOpenPicker` for `.kml`,
+  parses the file, saves a new geofence named `ImportedKML` plus the file's
+  local last-write time (`yyyyMMdd-HHmmss`), selects it in the editor, and
+  shows a status message. The export confirmation now mentions both the polygon
+  and the vertex markers.
+- `Services/KmlImportService.cs`: new parser with secure XML settings
+  (`DtdProcessing.Prohibit`, no resolver). It prefers the first `<coordinates>`
+  group with at least three distinct points (polygon or path), otherwise it
+  aggregates point placemarks. It validates latitude/longitude ranges, converts
+  KML `longitude,latitude[,altitude]` order to `GeoPoint(latitude, longitude)`,
+  drops duplicate/closing coordinates, and reports clear errors for empty,
+  invalid, coordinate-free, or too-small files.
+- Backup:
+  `D:\CompassTrackerExplorer-Backups\CompassTrackerExplorer-backup-20261117-174406.zip`
+  (SHA256 `8C52F3640EBC9AF53345A591B81428D2D30A2D2B9DF505652CD5149FB59774CC`,
+  sidecar verified).
+
+### Documentation
+
+- `f762bee` — "Update handoff notes for SondeHub import changes"
+  (documentation-only; no new backup). The current handoff update is likewise
+  documentation-only.
+
 ### Verification
 
-- `dotnet build`: 0 warnings, 0 errors after both changes.
+- `dotnet build`: 0 warnings, 0 errors after each change, including the KML work.
 - Offline harness (`%TEMP%\opencode\dbtest`): all checks pass, including the new
   cases for new / identical / newer / older / duplicate-incoming / null-time
-  merges; final run ended with `ALL CHECKS PASSED`.
+  merges and the KML cases (vertex markers in both generators, `ImportedKML`
+  naming, polygon-only and point-placemark parsing, invalid/empty/too-few-point
+  rejection); final run ended with `ALL CHECKS PASSED`.
 - Live `winapp ui`: single-row SondeHub queries repeatedly reported `0 new
   unique entries ... 1 duplicate or older entry skipped` and left the main
   database at 564 rows. The singular wording was re-checked after the final
   wording change; database and settings were restored afterward.
+- Live `winapp ui` for KML: exporting the selected geofence wrote one polygon
+  plus 15 vertex markers; importing that file created
+  `ImportedKML20261117-174152` with 14 vertices (the closing duplicate was
+  dropped) and opened it in the editor. Database and settings were restored to
+  the original two geofences afterward.
 
 ## Previous Session (committed as `7cd9a3c`)
 
@@ -151,4 +193,6 @@ Committed as `4f614c9` — "Add Fence in/out geofence filter and fence KML expor
 - [x] DB Utilities page (compact / delete rows / rename archives) — shipped in `7cd9a3c`, backed up.
 - [x] Separate Month/Day/Year SondeHub query date fields — shipped in `8850591`, backed up.
 - [x] Deduplicate SondeHub Add-to-database imports — shipped in `3826fc0`, backed up.
+- [x] Geofence KML vertex markers and "Import from KML" — shipped in `bb3652d`, backed up.
+- [x] HANDOFF.md updated for SondeHub and KML work — documentation-only commits.
 - [ ] Add your next task here
