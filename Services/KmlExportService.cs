@@ -97,6 +97,7 @@ public static class KmlExportService
             builder.AppendLine($"        <color>{ToTranslucentKmlColor(markerColorHex)}</color>");
             builder.AppendLine("      </PolyStyle>");
             builder.AppendLine("    </Style>");
+            AppendGeofenceVertexStyle(builder, markerColorHex);
         }
 
         if (drawCircle)
@@ -203,6 +204,7 @@ public static class KmlExportService
             builder.AppendLine("          </outerBoundaryIs>");
             builder.AppendLine("        </Polygon>");
             builder.AppendLine("      </Placemark>");
+            AppendGeofenceVertexMarkers(builder, geofence!.Vertices);
             builder.AppendLine("    </Folder>");
         }
 
@@ -281,6 +283,7 @@ public static class KmlExportService
         builder.AppendLine($"        <color>{ToTranslucentKmlColor(markerColorHex)}</color>");
         builder.AppendLine("      </PolyStyle>");
         builder.AppendLine("    </Style>");
+        AppendGeofenceVertexStyle(builder, markerColorHex);
         builder.AppendLine("    <Folder>");
         builder.AppendLine("      <name>Geofence</name>");
         builder.AppendLine("      <Placemark>");
@@ -314,11 +317,43 @@ public static class KmlExportService
         builder.AppendLine("          </outerBoundaryIs>");
         builder.AppendLine("        </Polygon>");
         builder.AppendLine("      </Placemark>");
+        AppendGeofenceVertexMarkers(builder, vertices);
         builder.AppendLine("    </Folder>");
         builder.AppendLine("  </Document>");
         builder.AppendLine("</kml>");
 
         return builder.ToString();
+    }
+
+    private static void AppendGeofenceVertexStyle(StringBuilder builder, string markerColorHex)
+    {
+        builder.AppendLine("    <Style id=\"geofenceVertex\">");
+        builder.AppendLine("      <IconStyle>");
+        builder.AppendLine($"        <color>{ToKmlColor(markerColorHex)}</color>");
+        builder.AppendLine("        <scale>0.8</scale>");
+        builder.AppendLine($"        <Icon><href>{MarkerIconUrl}</href></Icon>");
+        builder.AppendLine("        <hotSpot x=\"0.5\" y=\"0.5\" xunits=\"fraction\" yunits=\"fraction\" />");
+        builder.AppendLine("      </IconStyle>");
+        builder.AppendLine("      <LabelStyle><scale>0.6</scale></LabelStyle>");
+        builder.AppendLine("    </Style>");
+    }
+
+    private static void AppendGeofenceVertexMarkers(
+        StringBuilder builder,
+        IReadOnlyList<GeoPoint> vertices)
+    {
+        for (var index = 0; index < vertices.Count; index++)
+        {
+            var vertex = vertices[index];
+            builder.AppendLine("      <Placemark>");
+            builder.AppendLine($"        <name>Vertex {index + 1}</name>");
+            builder.AppendLine("        <styleUrl>#geofenceVertex</styleUrl>");
+            builder.AppendLine("        <Point>");
+            builder.AppendLine(
+                $"          <coordinates>{FormatNumber(vertex.Longitude)},{FormatNumber(vertex.Latitude)},0</coordinates>");
+            builder.AppendLine("        </Point>");
+            builder.AppendLine("      </Placemark>");
+        }
     }
 
     /// <summary>

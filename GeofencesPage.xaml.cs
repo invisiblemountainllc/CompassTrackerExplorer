@@ -70,6 +70,56 @@ public sealed partial class GeofencesPage : Page
         NameBox.Focus(FocusState.Programmatic);
     }
 
+    private async void ImportKml_Click(object sender, RoutedEventArgs e)
+    {
+        var windowId = ((FrameworkElement)sender).XamlRoot.ContentIslandEnvironment.AppWindowId;
+        var picker = new FileOpenPicker(windowId)
+        {
+            Title = "Choose a KML geofence file",
+            SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+            ViewMode = PickerViewMode.List
+        };
+        picker.FileTypeFilter.Add(".kml");
+
+        var file = await picker.PickSingleFileAsync();
+        if (file is null || string.IsNullOrEmpty(file.Path))
+        {
+            return;
+        }
+
+        try
+        {
+            var text = await File.ReadAllTextAsync(file.Path);
+            if (!KmlImportService.TryParse(text, out var vertices, out var error))
+            {
+                ShowStatus(InfoBarSeverity.Warning, "Could not import KML", error);
+                return;
+            }
+
+            var name = KmlImportService.BuildGeofenceName(File.GetLastWriteTime(file.Path));
+            var id = await App.Database.SaveGeofenceAsync(name, vertices);
+            var saved = await App.Database.GetGeofenceAsync(id);
+            await LoadGeofencesAsync(id);
+            if (saved is not null)
+            {
+                ShowEditor(saved);
+            }
+
+            ShowStatus(
+                InfoBarSeverity.Success,
+                "Geofence imported",
+                $"\"{name}\" now has {FormatVertexCount(vertices.Count)}.");
+        }
+        catch (GeofenceNameConflictException ex)
+        {
+            ShowStatus(InfoBarSeverity.Warning, "Name already used", ex.Message);
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(InfoBarSeverity.Error, "Could not import KML", ex.Message);
+        }
+    }
+
     private async void SaveGeofence_Click(object sender, RoutedEventArgs e)
     {
         await SaveAsync(announce: true);
@@ -152,8 +202,8 @@ public sealed partial class GeofencesPage : Page
             Title = "Geofence exported",
             Content = new TextBlock
             {
-                Text = $"Wrote {Path.GetFileName(path)}.\n\nTo view the vertices in Google Earth Web, " +
-                       "open the site, choose Projects, then Import KML file.",
+                Text = $"Wrote {Path.GetFileName(path)} with the geofence polygon and vertex markers.\n\n" +
+                       "To view them in Google Earth Web, open the site, choose Projects, then Import KML file.",
                 TextWrapping = TextWrapping.Wrap
             },
             PrimaryButtonText = "Open Google Earth Web",

@@ -110,14 +110,23 @@
                         TextWrapping="Wrap"
                         Visibility="Collapsed" />
 
-                    <Button
-                        x:Name="NewGeofenceButton"
-                        Grid.Row="2"
-                        HorizontalAlignment="Stretch"
-                        AutomationProperties.AutomationId="NewGeofenceButton"
-                        AutomationProperties.Name="Create a new geofence"
-                        Click="NewGeofence_Click"
-                        Content="New geofence" />
+                    <StackPanel Grid.Row="2" Spacing="8">
+                        <Button
+                            x:Name="NewGeofenceButton"
+                            HorizontalAlignment="Stretch"
+                            AutomationProperties.AutomationId="NewGeofenceButton"
+                            AutomationProperties.Name="Create a new geofence"
+                            Click="NewGeofence_Click"
+                            Content="New geofence" />
+
+                        <Button
+                            x:Name="ImportKmlButton"
+                            HorizontalAlignment="Stretch"
+                            AutomationProperties.AutomationId="ImportKmlButton"
+                            AutomationProperties.Name="Import a geofence from a KML file"
+                            Click="ImportKml_Click"
+                            Content="Import from KML" />
+                    </StackPanel>
                 </Grid>
             </Border>
 
