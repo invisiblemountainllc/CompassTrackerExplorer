@@ -27,14 +27,78 @@
 
                     <RadioButtons x:Name="UnitsSelector" AutomationProperties.Name="Distance units">
                         <RadioButton
-                            AutomationProperties.AutomationId="DistanceUnitKilometers"
-                            AutomationProperties.Name="Kilometers"
-                            Content="Kilometers (km)" />
+                            AutomationProperties.AutomationId="DistanceUnitMetric"
+                            AutomationProperties.Name="Metric"
+                            Content="Metric" />
                         <RadioButton
-                            AutomationProperties.AutomationId="DistanceUnitMiles"
-                            AutomationProperties.Name="Miles"
-                            Content="Miles (mi)" />
+                            AutomationProperties.AutomationId="DistanceUnitImperial"
+                            AutomationProperties.Name="Imperial"
+                            Content="Imperial" />
                     </RadioButtons>
+                </StackPanel>
+            </Border>
+
+            <Border
+                Padding="20"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <StackPanel Spacing="12">
+                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="User Reference Position" />
+                    <TextBlock
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource BodyTextBlockStyle}"
+                        Text="Set the location used to draw the reference circle on KML exports. Latitude and longitude are WGS 84 decimal degrees. Altitude and radius are in meters for Metric and feet for Imperial; altitude is saved as a reference value but is not used to draw the circle."
+                        TextWrapping="Wrap" />
+
+                    <Grid ColumnSpacing="12" RowSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <NumberBox
+                            x:Name="ReferenceLatitudeBox"
+                            AutomationProperties.AutomationId="ReferenceLatitude"
+                            AutomationProperties.Name="Reference latitude"
+                            Header="Latitude (°)"
+                            Maximum="90"
+                            Minimum="-90"
+                            PlaceholderText="43.546892"
+                            SpinButtonPlacementMode="Compact"
+                            ValueChanged="ReferenceLatitudeBox_ValueChanged" />
+                        <NumberBox
+                            x:Name="ReferenceLongitudeBox"
+                            Grid.Column="1"
+                            AutomationProperties.AutomationId="ReferenceLongitude"
+                            AutomationProperties.Name="Reference longitude"
+                            Header="Longitude (°)"
+                            Maximum="180"
+                            Minimum="-180"
+                            PlaceholderText="-116.114305"
+                            SpinButtonPlacementMode="Compact"
+                            ValueChanged="ReferenceLongitudeBox_ValueChanged" />
+                        <NumberBox
+                            x:Name="ReferenceAltitudeBox"
+                            Grid.Column="2"
+                            AutomationProperties.AutomationId="ReferenceAltitude"
+                            AutomationProperties.Name="Reference altitude"
+                            Header="Altitude (m)"
+                            SpinButtonPlacementMode="Compact"
+                            ValueChanged="ReferenceAltitudeBox_ValueChanged" />
+                        <NumberBox
+                            x:Name="ReferenceRadiusBox"
+                            Grid.Column="3"
+                            AutomationProperties.AutomationId="ReferenceRadius"
+                            AutomationProperties.Name="Reference radius"
+                            Header="Radius (m)"
+                            Minimum="0"
+                            SpinButtonPlacementMode="Compact"
+                            ValueChanged="ReferenceRadiusBox_ValueChanged" />
+                    </Grid>
                 </StackPanel>
             </Border>
 
@@ -96,16 +160,21 @@
                         TextWrapping="Wrap" />
 
                     <ToggleSwitch
-                        x:Name="RadiusCircleToggle"
-                        AutomationProperties.AutomationId="KmlShowRadiusCircle"
-                        Header="Include search radius circle" />
+                        x:Name="ReferenceCircleToggle"
+                        AutomationProperties.AutomationId="KmlIncludeReferenceCircle"
+                        Header="Include Reference Circle" />
                     <TextBlock
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         Style="{StaticResource CaptionTextBlockStyle}"
-                        Text="Draws the applied radius filter as a circle, or an estimate of the marker search range when no radius filter is active."
+                        Text="Draws a circle at the User Reference Position with the radius set above. This is an overlay only and does not filter the exported rows."
                         TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
+
+            <InfoBar
+                x:Name="ReferenceInfoBar"
+                IsClosable="True"
+                IsOpen="False" />
 
             <Border
                 Padding="20"

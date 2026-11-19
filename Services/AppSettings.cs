@@ -17,7 +17,11 @@ public static class AppSettings
     private const string UnitsKey = "DistanceUnit";
     private const string MarkerColorKey = "MarkerColor";
     private const string KmlShowGeofenceKey = "KmlShowGeofence";
-    private const string KmlShowRadiusCircleKey = "KmlShowRadiusCircle";
+    private const string KmlShowReferenceCircleKey = "KmlShowReferenceCircle";
+    private const string ReferenceLatitudeKey = "ReferenceLatitude";
+    private const string ReferenceLongitudeKey = "ReferenceLongitude";
+    private const string ReferenceAltitudeKey = "ReferenceAltitudeFeet";
+    private const string ReferenceRadiusKey = "ReferenceRadiusMeters";
     private const string SondeHubLatitudeKey = "SondeHubLatitude";
     private const string SondeHubLongitudeKey = "SondeHubLongitude";
     private const string SondeHubDistanceKey = "SondeHubDistance";
@@ -57,15 +61,56 @@ public static class AppSettings
     }
 
     /// <summary>
-    /// When true, the KML export draws a circle showing the marker search range:
-    /// the applied radius filter when there is one, otherwise an estimate derived
-    /// from the exported markers.
+    /// When true, the KML export draws a circle at the user reference position.
+    /// The circle is an overlay only; it never filters the exported rows.
     /// </summary>
-    public static bool KmlShowRadiusCircle
+    public static bool KmlShowReferenceCircle
     {
-        get => ApplicationData.Current.LocalSettings.Values[KmlShowRadiusCircleKey] as bool? ?? true;
-        set => ApplicationData.Current.LocalSettings.Values[KmlShowRadiusCircleKey] = value;
+        get => ApplicationData.Current.LocalSettings.Values[KmlShowReferenceCircleKey] as bool? ?? false;
+        set => ApplicationData.Current.LocalSettings.Values[KmlShowReferenceCircleKey] = value;
     }
+
+    /// <summary>
+    /// User reference position in WGS 84 decimal degrees. Latitude/longitude and
+    /// radius are required to draw the reference circle; altitude is informational
+    /// and is stored in feet so it follows the app's existing altitude convention.
+    /// Radius is stored in meters.
+    /// </summary>
+    public static double? ReferenceLatitude
+    {
+        get => GetDouble(ReferenceLatitudeKey);
+        set => SetDouble(ReferenceLatitudeKey, value);
+    }
+
+    public static double? ReferenceLongitude
+    {
+        get => GetDouble(ReferenceLongitudeKey);
+        set => SetDouble(ReferenceLongitudeKey, value);
+    }
+
+    public static double? ReferenceAltitudeFeet
+    {
+        get => GetDouble(ReferenceAltitudeKey);
+        set => SetDouble(ReferenceAltitudeKey, value);
+    }
+
+    public static double? ReferenceRadiusMeters
+    {
+        get => GetDouble(ReferenceRadiusKey);
+        set => SetDouble(ReferenceRadiusKey, value);
+    }
+
+    /// <summary>
+    /// True when the values needed to draw a reference circle are present and
+    /// within range. Altitude is not required.
+    /// </summary>
+    public static bool HasReferenceCircle =>
+        ReferenceLatitude is { } latitude &&
+        ReferenceLongitude is { } longitude &&
+        ReferenceRadiusMeters is { } radius &&
+        latitude is >= -90.0 and <= 90.0 &&
+        longitude is >= -180.0 and <= 180.0 &&
+        radius > 0.0;
 
     /// <summary>
     /// Last used SondeHub query options, restored on the import page.
@@ -116,6 +161,25 @@ public static class AppSettings
     /// Stored alt values are in feet.
     /// </summary>
     public static string AltitudeLabel => Units == DistanceUnit.Miles ? "ft" : "m";
+
+    /// <summary>
+    /// Reference radius uses the same feet/meters unit as altitude, unlike the
+    /// kilometers/miles used by the database radius filter.
+    /// </summary>
+    public static string ReferenceRadiusLabel => AltitudeLabel;
+
+    /// <summary>
+    /// Converts a reference radius typed in the user's unit (feet or meters)
+    /// into the meters used to store it.
+    /// </summary>
+    public static double ToReferenceMeters(double value) =>
+        Units == DistanceUnit.Miles ? value * 0.3048 : value;
+
+    /// <summary>
+    /// Converts a stored reference radius in meters into the user's unit.
+    /// </summary>
+    public static double FromReferenceMeters(double meters) =>
+        Units == DistanceUnit.Miles ? meters / 0.3048 : meters;
 
     public static double ToKilometers(double value) =>
         Units == DistanceUnit.Miles ? value * 1.609344 : value;

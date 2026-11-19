@@ -171,12 +171,20 @@ public sealed partial class MainWindow : Window
             }
 
             var spatial = filter?.Spatial;
+            var referenceCircle = AppSettings.KmlShowReferenceCircle && AppSettings.HasReferenceCircle
+                ? new ReferenceCircle(
+                    AppSettings.ReferenceLatitude!.Value,
+                    AppSettings.ReferenceLongitude!.Value,
+                    AppSettings.ReferenceRadiusMeters!.Value)
+                : null;
             var result = KmlExportService.CreateKml(
                 rows,
                 AppSettings.MarkerColor,
                 spatial,
                 AppSettings.KmlShowGeofence,
-                AppSettings.KmlShowRadiusCircle);
+                AppSettings.KmlShowReferenceCircle,
+                referenceCircle,
+                AppSettings.Units);
             await File.WriteAllTextAsync(file.Path, result.Kml, new UTF8Encoding(false));
 
             var message = new StringBuilder();
@@ -193,12 +201,10 @@ public sealed partial class MainWindow : Window
                 message.AppendLine();
                 message.Append("The geofence outline is included so you can see the boundary.");
             }
-            if (result.RadiusCircleIncluded)
+            if (result.ReferenceCircleIncluded)
             {
                 message.AppendLine();
-                message.Append(spatial is RadiusFilter
-                    ? "The applied radius filter is drawn as a circle."
-                    : "A search radius circle is included, estimated from the exported markers.");
+                message.Append("The reference circle is included as an overlay; it does not filter the exported rows.");
             }
             if (result.SkippedRows > 0)
             {
