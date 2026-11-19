@@ -9,11 +9,11 @@ namespace CompassTrackerExplorer.Services;
 /// </summary>
 public sealed class DatabaseService
 {
-    private const string DatabaseFileName = "compasstracker.db";
+    public const string DatabaseFileName = "compasstracker.db";
 
     private readonly string _connectionString;
 
-    public DatabaseService(string? databasePath = null)
+    public DatabaseService(string? databasePath = null, bool pooling = true)
     {
         DatabasePath = databasePath
             ?? Path.Combine(ApplicationData.Current.LocalFolder.Path, DatabaseFileName);
@@ -23,7 +23,8 @@ public sealed class DatabaseService
             DataSource = DatabasePath,
             Mode = SqliteOpenMode.ReadWriteCreate,
             Cache = SqliteCacheMode.Shared,
-            ForeignKeys = true
+            ForeignKeys = true,
+            Pooling = pooling
         }.ToString();
     }
 

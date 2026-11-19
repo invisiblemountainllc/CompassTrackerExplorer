@@ -191,6 +191,39 @@
             </Border>
 
             <Border
+                Padding="16"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <StackPanel Spacing="10">
+                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Backup and restore" />
+
+                    <TextBlock
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="Create one zip file containing the main database and all ten archive databases, including empty databases. Restore radiosonde rows from selected databases in the zip into the matching local databases. Current archive aliases are kept."
+                        TextWrapping="Wrap" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button
+                            x:Name="CreateBackupButton"
+                            AutomationProperties.AutomationId="ManageCreateBackupButton"
+                            AutomationProperties.Name="Create Backup"
+                            Click="CreateBackup_Click"
+                            Content="Create Backup" />
+
+                        <Button
+                            x:Name="RestoreBackupButton"
+                            AutomationProperties.AutomationId="ManageRestoreBackupButton"
+                            AutomationProperties.Name="Restore Backup"
+                            Click="RestoreBackup_Click"
+                            Content="Restore Backup" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border
                 x:Name="ResultsCard"
                 Padding="16"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"

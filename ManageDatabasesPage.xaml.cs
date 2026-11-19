@@ -1,7 +1,10 @@
 using System.Globalization;
+using System.IO;
 using CompassTrackerExplorer.Services;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.Windows.Storage.Pickers;
 
 namespace CompassTrackerExplorer;
 
@@ -36,6 +39,15 @@ public sealed partial class ManageDatabasesPage : Page
 
         _initialized = true;
         Loaded += ManageDatabasesPage_Loaded;
+    }
+
+    private void SetBusy(bool busy)
+    {
+        _busy = busy;
+        PerformButton.IsEnabled = !busy;
+        CommitMergeButton.IsEnabled = !busy;
+        CreateBackupButton.IsEnabled = !busy;
+        RestoreBackupButton.IsEnabled = !busy;
     }
 
     // x:Bind formatters for the comparison lists.
@@ -215,9 +227,7 @@ public sealed partial class ManageDatabasesPage : Page
 
     private async Task RunCopyAsync(DatabaseOption source, DatabaseOption destination)
     {
-        _busy = true;
-        PerformButton.IsEnabled = false;
-        CommitMergeButton.IsEnabled = false;
+        SetBusy(true);
 
         try
         {
@@ -275,16 +285,13 @@ public sealed partial class ManageDatabasesPage : Page
         }
         finally
         {
-            _busy = false;
-            PerformButton.IsEnabled = true;
-            CommitMergeButton.IsEnabled = true;
+            SetBusy(false);
         }
     }
 
     private async Task RunCompareAsync(DatabaseOption a, DatabaseOption b)
     {
-        _busy = true;
-        PerformButton.IsEnabled = false;
+        SetBusy(true);
 
         try
         {
@@ -311,16 +318,13 @@ public sealed partial class ManageDatabasesPage : Page
         }
         finally
         {
-            _busy = false;
-            PerformButton.IsEnabled = true;
+            SetBusy(false);
         }
     }
 
     private async Task RunDuplicateCheckAsync(DatabaseOption option)
     {
-        _busy = true;
-        PerformButton.IsEnabled = false;
-        CommitMergeButton.IsEnabled = false;
+        SetBusy(true);
 
         try
         {
@@ -375,9 +379,7 @@ public sealed partial class ManageDatabasesPage : Page
         }
         finally
         {
-            _busy = false;
-            PerformButton.IsEnabled = true;
-            CommitMergeButton.IsEnabled = true;
+            SetBusy(false);
         }
     }
 
@@ -401,9 +403,7 @@ public sealed partial class ManageDatabasesPage : Page
 
         try
         {
-            _busy = true;
-            CommitMergeButton.IsEnabled = false;
-            PerformButton.IsEnabled = false;
+            SetBusy(true);
 
             switch (action)
             {
@@ -480,9 +480,7 @@ public sealed partial class ManageDatabasesPage : Page
         }
         finally
         {
-            _busy = false;
-            CommitMergeButton.IsEnabled = true;
-            PerformButton.IsEnabled = true;
+            SetBusy(false);
         }
 
         if (changed && _comparedA is not null && _comparedB is not null)
@@ -598,13 +596,275 @@ public sealed partial class ManageDatabasesPage : Page
         }
     }
 
-    private async Task<bool> ConfirmAsync(string title, string message, string primaryText)
+    private async void CreateBackup_Click(object sender, RoutedEventArgs e)
     {
-        if (_dialogOpen)
+        if (_busy)
         {
-            return false;
+            return;
         }
 
+        try
+        {
+            var zipPath = await PickBackupSaveFileAsync();
+            if (zipPath is null)
+            {
+                return;
+            }
+
+            SetBusy(true);
+            await App.Database.InitializeAsync();
+            await DatabaseArchiveService.InitializeAllAsync();
+
+            var archivePaths = Enumerable
+                .Range(0, DatabaseArchiveService.ArchiveCount)
+                .Select(DatabaseArchiveService.GetPath)
+                .ToList();
+            var entries = DatabaseBackupService.BuildEntries(App.Database.DatabasePath, archivePaths);
+
+            await DatabaseBackupService.CreateAsync(zipPath, entries);
+            ShowStatus(
+                InfoBarSeverity.Success,
+                "Backup created",
+                $"Saved {entries.Count} databases, including empty ones, to \"{Path.GetFileName(zipPath)}\".");
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(InfoBarSeverity.Error, "Could not create backup", ex.Message);
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private async void RestoreBackup_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        try
+        {
+            var zipPath = await PickBackupZipAsync();
+            if (zipPath is null)
+            {
+                return;
+            }
+
+            SetBusy(true);
+            await App.Database.InitializeAsync();
+            await DatabaseArchiveService.InitializeAllAsync();
+
+            var available = await DatabaseBackupService.InspectAsync(zipPath);
+            if (available.Count == 0)
+            {
+                ShowStatus(
+                    InfoBarSeverity.Warning,
+                    "No databases found",
+                    "The selected zip does not contain the main database or any archive1.db through archive10.db files.");
+                return;
+            }
+
+            var selected = await PickRestoreDatabasesAsync(available);
+            if (selected is null || selected.Count == 0)
+            {
+                ShowStatus(
+                    InfoBarSeverity.Informational,
+                    "Restore canceled",
+                    "No databases were selected.");
+                return;
+            }
+
+            var overwrite = ModeToggle.IsOn;
+            var tempRoot = Path.Combine(
+                Path.GetTempPath(),
+                "CompassTrackerExplorer",
+                $"restore-{Guid.NewGuid():N}");
+            var plans = new List<DatabaseRestorePlan>();
+
+            try
+            {
+                foreach (var archiveIndex in selected.OrderBy(index => index))
+                {
+                    var backupRows = await DatabaseBackupService.ReadRadiosondeRowsAsync(
+                        zipPath,
+                        archiveIndex,
+                        tempRoot);
+                    var plan = await DatabaseBackupService.PrepareRestorePlanAsync(
+                        GetService(archiveIndex),
+                        backupRows,
+                        archiveIndex,
+                        overwrite);
+                    plans.Add(plan);
+                }
+            }
+            finally
+            {
+                if (Directory.Exists(tempRoot))
+                {
+                    Directory.Delete(tempRoot, recursive: true);
+                }
+            }
+
+            if (!await ConfirmRestoreAsync(plans, overwrite))
+            {
+                ShowStatus(
+                    InfoBarSeverity.Informational,
+                    "Restore canceled",
+                    "No databases were changed.");
+                return;
+            }
+
+            var details = new List<string>();
+            foreach (var plan in plans)
+            {
+                var written = await DatabaseBackupService.ApplyRestorePlanAsync(
+                    GetService(plan.ArchiveIndex),
+                    plan);
+                details.Add($"{GetDatabaseLabel(plan.ArchiveIndex)}: {written:N0} row(s)");
+            }
+
+            ClearComparison();
+            await UpdateCountsAsync();
+            ShowStatus(
+                InfoBarSeverity.Success,
+                "Restore complete",
+                $"Updated {plans.Count} database(s). {string.Join("; ", details)}.");
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(InfoBarSeverity.Error, "Restore failed", ex.Message);
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private async Task<string?> PickBackupSaveFileAsync()
+    {
+        var picker = new FileSavePicker(XamlRoot.ContentIslandEnvironment.AppWindowId)
+        {
+            Title = "Create database backup",
+            SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+            SuggestedFileName = $"compass-tracker-databases-{DateTime.Now:yyyyMMdd-HHmm}"
+        };
+        picker.FileTypeChoices.Add("Zip archive", new List<string> { ".zip" });
+
+        var file = await picker.PickSaveFileAsync();
+        return file is null || string.IsNullOrEmpty(file.Path) ? null : file.Path;
+    }
+
+    private async Task<string?> PickBackupZipAsync()
+    {
+        var picker = new FileOpenPicker(XamlRoot.ContentIslandEnvironment.AppWindowId)
+        {
+            Title = "Choose a database backup zip file",
+            SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+            ViewMode = PickerViewMode.List
+        };
+        picker.FileTypeFilter.Add(".zip");
+
+        var file = await picker.PickSingleFileAsync();
+        return file is null || string.IsNullOrEmpty(file.Path) ? null : file.Path;
+    }
+
+    private async Task<IReadOnlyList<int>?> PickRestoreDatabasesAsync(IReadOnlySet<int> available)
+    {
+        var choices = new List<(int ArchiveIndex, CheckBox Box)>();
+
+        for (var archiveIndex = DatabaseBackupService.MainArchiveIndex;
+             archiveIndex < DatabaseBackupService.ArchiveCount;
+             archiveIndex++)
+        {
+            var present = available.Contains(archiveIndex);
+            var checkBox = new CheckBox
+            {
+                Content = present
+                    ? GetDatabaseLabel(archiveIndex)
+                    : $"{GetDatabaseLabel(archiveIndex)} (not in backup)",
+                IsChecked = present,
+                IsEnabled = present
+            };
+            AutomationProperties.SetAutomationId(
+                checkBox,
+                archiveIndex == DatabaseBackupService.MainArchiveIndex
+                    ? "RestoreSelectMain"
+                    : $"RestoreSelectArchive{archiveIndex + 1}");
+            AutomationProperties.SetName(checkBox, $"Restore {GetDatabaseLabel(archiveIndex)}");
+            choices.Add((archiveIndex, checkBox));
+        }
+
+        var choicePanel = new StackPanel { Spacing = 8 };
+        foreach (var choice in choices)
+        {
+            choicePanel.Children.Add(choice.Box);
+        }
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "Select databases to restore",
+            Content = new ScrollViewer
+            {
+                Content = choicePanel,
+                MaxHeight = 340,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+            },
+            PrimaryButtonText = "Continue",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close
+        };
+
+        return await ShowDialogAsync(dialog) == ContentDialogResult.Primary
+            ? choices
+                .Where(choice => choice.Box.IsChecked == true)
+                .Select(choice => choice.ArchiveIndex)
+                .ToList()
+            : null;
+    }
+
+    private async Task<bool> ConfirmRestoreAsync(
+        IReadOnlyList<DatabaseRestorePlan> plans,
+        bool overwrite)
+    {
+        var lines = plans.Select(plan =>
+        {
+            var label = GetDatabaseLabel(plan.ArchiveIndex);
+            return overwrite
+                ? $"{label}: overwrite with {plan.RowsToWrite:N0} row(s) from the backup."
+                : $"{label}: add {plan.RowsToWrite:N0} row(s); skip " +
+                  $"{plan.SkippedDuplicateCount:N0} duplicate sonde id(s).";
+        });
+
+        var message =
+            string.Join(Environment.NewLine, lines) +
+            Environment.NewLine + Environment.NewLine +
+            "This import cannot be undone.";
+
+        return await ConfirmAsync(
+            overwrite ? "Overwrite and restore databases?" : "Restore databases?",
+            message,
+            overwrite ? "Overwrite and restore" : "Restore");
+    }
+
+    private static string GetDatabaseLabel(int archiveIndex)
+    {
+        if (archiveIndex == DatabaseBackupService.MainArchiveIndex)
+        {
+            return $"Main DB ({DatabaseService.DatabaseFileName})";
+        }
+
+        var physicalName = DatabaseArchiveService.GetPhysicalName(archiveIndex);
+        var alias = DatabaseArchiveService.GetAlias(archiveIndex);
+        return string.IsNullOrWhiteSpace(alias)
+            ? physicalName
+            : $"{physicalName} ({alias})";
+    }
+
+    private async Task<bool> ConfirmAsync(string title, string message, string primaryText)
+    {
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
@@ -619,10 +879,20 @@ public sealed partial class ManageDatabasesPage : Page
             DefaultButton = ContentDialogButton.Close
         };
 
+        return await ShowDialogAsync(dialog) == ContentDialogResult.Primary;
+    }
+
+    private async Task<ContentDialogResult> ShowDialogAsync(ContentDialog dialog)
+    {
+        if (_dialogOpen)
+        {
+            return ContentDialogResult.None;
+        }
+
         _dialogOpen = true;
         try
         {
-            return await dialog.ShowAsync() == ContentDialogResult.Primary;
+            return await dialog.ShowAsync();
         }
         finally
         {
@@ -651,7 +921,12 @@ public sealed partial class ManageDatabasesPage : Page
     }
 
     private static DatabaseService GetService(DatabaseOption option) =>
-        option.IsMain ? App.Database : DatabaseArchiveService.GetService(option.ArchiveIndex);
+        GetService(option.ArchiveIndex);
+
+    private static DatabaseService GetService(int archiveIndex) =>
+        archiveIndex == DatabaseBackupService.MainArchiveIndex
+            ? App.Database
+            : DatabaseArchiveService.GetService(archiveIndex);
 
     private static string GetLabel(DatabaseOption option) =>
         option.IsMain ? "Main DB" : DatabaseArchiveService.GetDisplayName(option.ArchiveIndex);
