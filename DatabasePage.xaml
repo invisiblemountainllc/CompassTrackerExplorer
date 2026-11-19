@@ -54,137 +54,196 @@
             BorderThickness="1"
             CornerRadius="8">
             <StackPanel Spacing="10">
-                <TextBlock
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Style="{StaticResource CaptionTextBlockStyle}"
-                    Text="Filter by predicted landing position and row details. Coordinates are WGS 84 decimal degrees."
-                    TextWrapping="Wrap" />
-
                 <Grid ColumnSpacing="16">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="260" />
                     </Grid.ColumnDefinitions>
 
-                    <RadioButton
-                        x:Name="RadiusModeRadio"
-                        AutomationProperties.AutomationId="FilterModeRadius"
-                        AutomationProperties.Name="Radius filter mode"
-                        Checked="FilterMode_Changed"
-                        Content="Radius"
-                        GroupName="FilterMode" />
-
-                    <RadioButton
-                        x:Name="GeofenceModeRadio"
-                        Grid.Column="1"
-                        AutomationProperties.AutomationId="FilterModeGeofence"
-                        AutomationProperties.Name="Geofence filter mode"
-                        Checked="FilterMode_Changed"
-                        Content="Geofence"
-                        GroupName="FilterMode" />
-                </Grid>
-
-                <Grid x:Name="RadiusPanel" ColumnSpacing="10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="120" />
-                        <ColumnDefinition Width="120" />
-                        <ColumnDefinition Width="112" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-
-                    <NumberBox
-                        x:Name="LatitudeBox"
-                        AutomationProperties.AutomationId="FilterLatitude"
-                        AutomationProperties.Name="Filter latitude"
-                        Header="Latitude"
-                        Maximum="90"
-                        Minimum="-90"
-                        PlaceholderText="43.825"
-                        SmallChange="0.1"
-                        SpinButtonPlacementMode="Hidden" />
-
-                    <NumberBox
-                        x:Name="LongitudeBox"
-                        Grid.Column="1"
-                        AutomationProperties.AutomationId="FilterLongitude"
-                        AutomationProperties.Name="Filter longitude"
-                        Header="Longitude"
-                        Maximum="180"
-                        Minimum="-180"
-                        PlaceholderText="-114.163"
-                        SmallChange="0.1"
-                        SpinButtonPlacementMode="Hidden" />
-
-                    <NumberBox
-                        x:Name="RadiusBox"
-                        Grid.Column="2"
-                        AutomationProperties.AutomationId="FilterRadius"
-                        AutomationProperties.Name="Filter radius"
-                        Header="Radius"
-                        Minimum="0.1"
-                        PlaceholderText="50"
-                        SmallChange="1"
-                        SpinButtonPlacementMode="Hidden" />
-
+                    <StackPanel Spacing="10">
                     <TextBlock
-                        x:Name="RadiusUnitText"
-                        Grid.Column="3"
-                        Margin="0,0,0,8"
-                        VerticalAlignment="Bottom"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        Text="km" />
-                </Grid>
-
-                <Grid
-                    x:Name="GeofencePanel"
-                    ColumnSpacing="10"
-                    Visibility="Collapsed">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="320" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <ComboBox
-                        x:Name="GeofenceCombo"
-                        AutomationProperties.AutomationId="GeofenceCombo"
-                        AutomationProperties.Name="Saved geofence"
-                        DisplayMemberPath="Name"
-                        Header="Saved geofence"
-                        PlaceholderText="No geofence selected"
-                        SelectionChanged="GeofenceCombo_SelectionChanged" />
-
-                    <ToggleSwitch
-                        x:Name="GeofencePolarityToggle"
-                        Grid.Column="1"
-                        VerticalAlignment="Bottom"
-                        AutomationProperties.AutomationId="FilterGeofencePolarity"
-                        AutomationProperties.Name="Fence direction"
-                        Header="Fence direction"
-                        IsOn="False"
-                        OffContent="Fence in"
-                        OnContent="Fence out"
-                        ToolTipService.ToolTip="Fence in keeps rows inside the geofence; fence out removes them." />
-
-                    <TextBlock
-                        x:Name="GeofenceInfoText"
-                        Grid.Column="2"
-                        Margin="0,0,0,8"
-                        VerticalAlignment="Bottom"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="Filter by predicted landing position and row details. Coordinates are WGS 84 decimal degrees."
                         TextWrapping="Wrap" />
 
-                    <Button
-                        Grid.Column="3"
-                        VerticalAlignment="Bottom"
-                        AutomationProperties.AutomationId="ManageGeofencesButton"
-                        AutomationProperties.Name="Manage geofences"
-                        Click="ManageGeofences_Click"
-                        Content="Manage..." />
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <RadioButton
+                            x:Name="RadiusModeRadio"
+                            AutomationProperties.AutomationId="FilterModeRadius"
+                            AutomationProperties.Name="Radius filter mode"
+                            Checked="FilterMode_Changed"
+                            Content="Radius"
+                            GroupName="FilterMode" />
+
+                        <RadioButton
+                            x:Name="GeofenceModeRadio"
+                            Grid.Column="1"
+                            AutomationProperties.AutomationId="FilterModeGeofence"
+                            AutomationProperties.Name="Geofence filter mode"
+                            Checked="FilterMode_Changed"
+                            Content="Geofence"
+                            GroupName="FilterMode" />
+                    </Grid>
+
+                    <Grid x:Name="RadiusPanel" ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="120" />
+                            <ColumnDefinition Width="120" />
+                            <ColumnDefinition Width="112" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <NumberBox
+                            x:Name="LatitudeBox"
+                            AutomationProperties.AutomationId="FilterLatitude"
+                            AutomationProperties.Name="Filter latitude"
+                            Header="Latitude"
+                            Maximum="90"
+                            Minimum="-90"
+                            PlaceholderText="43.825"
+                            SmallChange="0.1"
+                            SpinButtonPlacementMode="Hidden" />
+
+                        <NumberBox
+                            x:Name="LongitudeBox"
+                            Grid.Column="1"
+                            AutomationProperties.AutomationId="FilterLongitude"
+                            AutomationProperties.Name="Filter longitude"
+                            Header="Longitude"
+                            Maximum="180"
+                            Minimum="-180"
+                            PlaceholderText="-114.163"
+                            SmallChange="0.1"
+                            SpinButtonPlacementMode="Hidden" />
+
+                        <NumberBox
+                            x:Name="RadiusBox"
+                            Grid.Column="2"
+                            AutomationProperties.AutomationId="FilterRadius"
+                            AutomationProperties.Name="Filter radius"
+                            Header="Radius"
+                            Minimum="0.1"
+                            PlaceholderText="50"
+                            SmallChange="1"
+                            SpinButtonPlacementMode="Hidden" />
+
+                        <TextBlock
+                            x:Name="RadiusUnitText"
+                            Grid.Column="3"
+                            Margin="0,0,0,8"
+                            VerticalAlignment="Bottom"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="km" />
+                    </Grid>
+
+                    <Grid
+                        x:Name="GeofencePanel"
+                        ColumnSpacing="10"
+                        Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="240" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <ComboBox
+                            x:Name="GeofenceCombo"
+                            AutomationProperties.AutomationId="GeofenceCombo"
+                            AutomationProperties.Name="Saved geofence"
+                            DisplayMemberPath="Name"
+                            Header="Saved geofence"
+                            PlaceholderText="No geofence selected"
+                            SelectionChanged="GeofenceCombo_SelectionChanged" />
+
+                        <ToggleSwitch
+                            x:Name="GeofencePolarityToggle"
+                            Grid.Column="1"
+                            VerticalAlignment="Bottom"
+                            AutomationProperties.AutomationId="FilterGeofencePolarity"
+                            AutomationProperties.Name="Fence direction"
+                            Header="Fence direction"
+                            IsOn="False"
+                            OffContent="Fence in"
+                            OnContent="Fence out"
+                            ToolTipService.ToolTip="Fence in keeps rows inside the geofence; fence out removes them." />
+
+                        <TextBlock
+                            x:Name="GeofenceInfoText"
+                            Grid.Column="2"
+                            Margin="0,0,0,8"
+                            VerticalAlignment="Bottom"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            TextWrapping="Wrap" />
+
+                        <Button
+                            Grid.Column="3"
+                            VerticalAlignment="Bottom"
+                            AutomationProperties.AutomationId="ManageGeofencesButton"
+                            AutomationProperties.Name="Manage geofences"
+                            Click="ManageGeofences_Click"
+                            Content="Manage..." />
+                    </Grid>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Spacing="8">
+                        <TextBlock
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="Alternate Ref Position"
+                            ToolTipService.ToolTip="Optional second location for the Distance column. Values are WGS 84 decimal degrees and are remembered across restarts." />
+
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <NumberBox
+                                x:Name="AlternateLatitudeBox"
+                                AutomationProperties.AutomationId="AlternateReferenceLatitude"
+                                AutomationProperties.Name="Alternate reference latitude"
+                                Header="Latitude"
+                                Maximum="90"
+                                Minimum="-90"
+                                PlaceholderText="43.546892"
+                                SmallChange="0.1"
+                                SpinButtonPlacementMode="Hidden"
+                                ValueChanged="AlternateLatitudeBox_ValueChanged" />
+
+                            <NumberBox
+                                x:Name="AlternateLongitudeBox"
+                                Grid.Column="1"
+                                AutomationProperties.AutomationId="AlternateReferenceLongitude"
+                                AutomationProperties.Name="Alternate reference longitude"
+                                Header="Longitude"
+                                Maximum="180"
+                                Minimum="-180"
+                                PlaceholderText="-116.114305"
+                                SmallChange="0.1"
+                                SpinButtonPlacementMode="Hidden"
+                                ValueChanged="AlternateLongitudeBox_ValueChanged" />
+                        </Grid>
+
+                        <ToggleSwitch
+                            x:Name="UseAlternateReferenceToggle"
+                            AutomationProperties.AutomationId="UseAlternateReference"
+                            AutomationProperties.Name="Distance reference source"
+                            Header="Distance from"
+                            OffContent="Use Settings"
+                            OnContent="Use Alternate"
+                            Toggled="UseAlternateReferenceToggle_Toggled" />
+                    </StackPanel>
                 </Grid>
 
                 <Expander
@@ -344,12 +403,15 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="44" />
                         <ColumnDefinition Width="90" />
-                        <ColumnDefinition Width="140" />
+                        <ColumnDefinition Width="120" />
+                        <ColumnDefinition Width="88" />
                         <ColumnDefinition Width="92" />
-                        <ColumnDefinition Width="96" />
+                        <ColumnDefinition Width="88" />
                         <ColumnDefinition Width="72" />
                         <ColumnDefinition Width="72" />
-                        <ColumnDefinition Width="48" />
+                        <ColumnDefinition Width="56" />
+                        <ColumnDefinition Width="64" />
+                        <ColumnDefinition Width="64" />
                     </Grid.ColumnDefinitions>
 
                     <TextBlock Grid.Column="0" Style="{StaticResource CaptionTextBlockStyle}" Text="ID" />
@@ -358,16 +420,23 @@
                     <TextBlock Grid.Column="3" Style="{StaticResource CaptionTextBlockStyle}" Text="Lat" />
                     <TextBlock Grid.Column="4" Style="{StaticResource CaptionTextBlockStyle}" Text="Lon" />
                     <TextBlock
-                        x:Name="AltHeaderText"
+                        x:Name="DistanceHeaderText"
                         Grid.Column="5"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="Distance" />
+                    <TextBlock
+                        x:Name="AltHeaderText"
+                        Grid.Column="6"
                         Style="{StaticResource CaptionTextBlockStyle}"
                         Text="Alt" />
                     <TextBlock
                         x:Name="AglHeaderText"
-                        Grid.Column="6"
+                        Grid.Column="7"
                         Style="{StaticResource CaptionTextBlockStyle}"
                         Text="AGL" />
-                    <TextBlock Grid.Column="7" Style="{StaticResource CaptionTextBlockStyle}" Text="Type" />
+                    <TextBlock Grid.Column="8" Style="{StaticResource CaptionTextBlockStyle}" Text="Type" />
+                    <TextBlock Grid.Column="9" Style="{StaticResource CaptionTextBlockStyle}" Text="Recovery" />
+                    <TextBlock Grid.Column="10" Style="{StaticResource CaptionTextBlockStyle}" Text="Favorites" />
                 </Grid>
 
                 <ListView
@@ -388,12 +457,15 @@
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="44" />
                                     <ColumnDefinition Width="90" />
-                                    <ColumnDefinition Width="140" />
+                                    <ColumnDefinition Width="120" />
+                                    <ColumnDefinition Width="88" />
                                     <ColumnDefinition Width="92" />
-                                    <ColumnDefinition Width="96" />
+                                    <ColumnDefinition Width="88" />
                                     <ColumnDefinition Width="72" />
                                     <ColumnDefinition Width="72" />
-                                    <ColumnDefinition Width="48" />
+                                    <ColumnDefinition Width="56" />
+                                    <ColumnDefinition Width="64" />
+                                    <ColumnDefinition Width="64" />
                                 </Grid.ColumnDefinitions>
 
                                 <TextBlock
@@ -420,15 +492,24 @@
                                     ToolTipService.ToolTip="{x:Bind local:DatabasePage.FormatCoordinateFull(Lon), Mode=OneTime}" />
                                 <TextBlock
                                     Grid.Column="5"
-                                    Text="{x:Bind local:DatabasePage.FormatAltitude(Alt), Mode=OneTime}" />
+                                    Text="{x:Bind local:DatabasePage.FormatDistance(Lat, Lon), Mode=OneTime}" />
                                 <TextBlock
                                     Grid.Column="6"
-                                    Text="{x:Bind local:DatabasePage.FormatAgl(LosAlt, Alt), Mode=OneTime}" />
+                                    Text="{x:Bind local:DatabasePage.FormatAltitude(Alt), Mode=OneTime}" />
                                 <TextBlock
                                     Grid.Column="7"
+                                    Text="{x:Bind local:DatabasePage.FormatAgl(LosAlt, Alt), Mode=OneTime}" />
+                                <TextBlock
+                                    Grid.Column="8"
                                     Text="{x:Bind Type, Mode=OneTime}"
                                     TextTrimming="CharacterEllipsis"
                                     ToolTipService.ToolTip="{x:Bind Type, Mode=OneTime}" />
+                                <TextBlock
+                                    Grid.Column="9"
+                                    Text="{x:Bind local:DatabasePage.FormatRecovery(Recovery), Mode=OneTime}" />
+                                <TextBlock
+                                    Grid.Column="10"
+                                    Text="{x:Bind local:DatabasePage.FormatFavorites(Favorites), Mode=OneTime}" />
                             </Grid>
                         </DataTemplate>
                     </ListView.ItemTemplate>

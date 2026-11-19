@@ -22,6 +22,9 @@ public static class AppSettings
     private const string ReferenceLongitudeKey = "ReferenceLongitude";
     private const string ReferenceAltitudeKey = "ReferenceAltitudeFeet";
     private const string ReferenceRadiusKey = "ReferenceRadiusMeters";
+    private const string AlternateReferenceLatitudeKey = "AlternateReferenceLatitude";
+    private const string AlternateReferenceLongitudeKey = "AlternateReferenceLongitude";
+    private const string UseAlternateReferenceKey = "UseAlternateReference";
     private const string SondeHubLatitudeKey = "SondeHubLatitude";
     private const string SondeHubLongitudeKey = "SondeHubLongitude";
     private const string SondeHubDistanceKey = "SondeHubDistance";
@@ -101,16 +104,67 @@ public static class AppSettings
     }
 
     /// <summary>
+    /// Alternate reference position entered on the Database page. Unlike the
+    /// Settings reference position this one has no altitude or radius, and is
+    /// used only for the Distance column when <see cref="UseAlternateReference"/>
+    /// is enabled.
+    /// </summary>
+    public static double? AlternateReferenceLatitude
+    {
+        get => GetDouble(AlternateReferenceLatitudeKey);
+        set => SetDouble(AlternateReferenceLatitudeKey, value);
+    }
+
+    public static double? AlternateReferenceLongitude
+    {
+        get => GetDouble(AlternateReferenceLongitudeKey);
+        set => SetDouble(AlternateReferenceLongitudeKey, value);
+    }
+
+    /// <summary>
+    /// False = use the User Reference Position from Settings. True = use the
+    /// Alternate Ref Position from the Database page. Remembered across restarts.
+    /// </summary>
+    public static bool UseAlternateReference
+    {
+        get => ApplicationData.Current.LocalSettings.Values[UseAlternateReferenceKey] as bool? ?? false;
+        set => ApplicationData.Current.LocalSettings.Values[UseAlternateReferenceKey] = value;
+    }
+
+    /// <summary>
+    /// True when a usable Settings reference position (latitude and longitude)
+    /// has been entered. Radius and altitude are not needed for distances.
+    /// </summary>
+    public static bool HasReferencePosition => IsValidPosition(ReferenceLatitude, ReferenceLongitude);
+
+    public static bool HasAlternateReferencePosition =>
+        IsValidPosition(AlternateReferenceLatitude, AlternateReferenceLongitude);
+
+    /// <summary>
+    /// The position used for the Database page Distance column. Selecting the
+    /// alternate source never falls back to the Settings position when the
+    /// alternate values are missing.
+    /// </summary>
+    public static GeoPoint? ActiveReferencePosition =>
+        UseAlternateReference && HasAlternateReferencePosition
+            ? new GeoPoint(AlternateReferenceLatitude!.Value, AlternateReferenceLongitude!.Value)
+            : !UseAlternateReference && HasReferencePosition
+                ? new GeoPoint(ReferenceLatitude!.Value, ReferenceLongitude!.Value)
+                : null;
+
+    /// <summary>
     /// True when the values needed to draw a reference circle are present and
     /// within range. Altitude is not required.
     /// </summary>
     public static bool HasReferenceCircle =>
-        ReferenceLatitude is { } latitude &&
-        ReferenceLongitude is { } longitude &&
-        ReferenceRadiusMeters is { } radius &&
-        latitude is >= -90.0 and <= 90.0 &&
-        longitude is >= -180.0 and <= 180.0 &&
-        radius > 0.0;
+        HasReferencePosition && ReferenceRadiusMeters is { } radius && radius > 0.0;
+
+    private static bool IsValidPosition(double? latitude, double? longitude) =>
+        latitude is { } lat && longitude is { } lon &&
+        lat is >= -90.0 and <= 90.0 &&
+        lon is >= -180.0 and <= 180.0 &&
+        !double.IsNaN(lat) && !double.IsNaN(lon) &&
+        !double.IsInfinity(lat) && !double.IsInfinity(lon);
 
     /// <summary>
     /// Last used SondeHub query options, restored on the import page.

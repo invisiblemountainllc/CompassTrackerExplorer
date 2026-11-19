@@ -16,11 +16,18 @@ public sealed partial class DatabasePage : Page
 
     private readonly bool _initialized;
     private IReadOnlyList<GeofenceSummary> _geofences = [];
+    private IReadOnlyList<StoredRadiosondeReading> _displayRows = [];
+    private bool _referenceWarningShown;
 
     public DatabasePage()
     {
         InitializeComponent();
         UpdateUnitLabels();
+
+        AlternateLatitudeBox.Value = AppSettings.AlternateReferenceLatitude ?? double.NaN;
+        AlternateLongitudeBox.Value = AppSettings.AlternateReferenceLongitude ?? double.NaN;
+        UseAlternateReferenceToggle.IsOn = AppSettings.UseAlternateReference;
+
         Loaded += DatabasePage_Loaded;
         _initialized = true;
     }
@@ -44,11 +51,24 @@ public sealed partial class DatabasePage : Page
     public static string FormatAgl(double? losAlt, double? alt) =>
         ReadingFilter.GetAgl(losAlt, alt)?.ToString("0.##", CultureInfo.CurrentCulture) ?? "—";
 
+    /// <summary>
+    /// Blank when the row or the selected reference position is missing, so no
+    /// misleading distance is shown.
+    /// </summary>
+    public static string FormatDistance(double? latitude, double? longitude) =>
+        DistanceDisplay.Format(latitude, longitude, AppSettings.ActiveReferencePosition, AppSettings.Units);
+
+    public static string FormatRecovery(bool? value) =>
+        value is null ? "—" : value.Value ? "Yes" : "No";
+
+    public static string FormatFavorites(bool value) => value ? "Yes" : "No";
+
     private void UpdateUnitLabels()
     {
         RadiusUnitText.Text = AppSettings.UnitsLabel;
         MaxAglBox.Header = $"Max AGL ({AppSettings.AltitudeLabel})";
         MaxAltBox.Header = $"Max landing alt ({AppSettings.AltitudeLabel})";
+        DistanceHeaderText.Text = $"Distance ({AppSettings.UnitsLabel})";
         AltHeaderText.Text = $"Alt ({AppSettings.AltitudeLabel})";
         AglHeaderText.Text = $"AGL ({AppSettings.AltitudeLabel})";
     }
@@ -81,7 +101,80 @@ public sealed partial class DatabasePage : Page
         AttributeExpander.IsExpanded = filter?.HasAttributes == true;
         UpdateModePanels();
         UpdateFilterSummary(filter);
+        UpdateDistanceReferenceStatus();
         await LoadAsync(filter);
+    }
+
+    private void AlternateLatitudeBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (!_initialized)
+        {
+            return;
+        }
+
+        AppSettings.AlternateReferenceLatitude = double.IsNaN(args.NewValue) ? null : args.NewValue;
+        UpdateDistanceReferenceStatus();
+    }
+
+    private void AlternateLongitudeBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (!_initialized)
+        {
+            return;
+        }
+
+        AppSettings.AlternateReferenceLongitude = double.IsNaN(args.NewValue) ? null : args.NewValue;
+        UpdateDistanceReferenceStatus();
+    }
+
+    private void UseAlternateReferenceToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (!_initialized)
+        {
+            return;
+        }
+
+        AppSettings.UseAlternateReference = UseAlternateReferenceToggle.IsOn;
+        UpdateDistanceReferenceStatus();
+    }
+
+    /// <summary>
+    /// Refreshes the distance caption, warning, and row bindings whenever the
+    /// reference source changes. The x:Bind calls in the row template are
+    /// OneTime, so the list is rebound to fresh items.
+    /// </summary>
+    private void UpdateDistanceReferenceStatus()
+    {
+        var hasReference = AppSettings.ActiveReferencePosition is not null;
+
+        if (!hasReference)
+        {
+            ShowStatus(
+                InfoBarSeverity.Warning,
+                "Reference position required",
+                AppSettings.UseAlternateReference
+                    ? "Enter the Alternate Ref Position latitude and longitude to calculate distances."
+                    : "A Reference Position must be entered on the Settings menu for distance calculations.");
+            _referenceWarningShown = true;
+        }
+        else if (_referenceWarningShown)
+        {
+            StatusInfoBar.IsOpen = false;
+            _referenceWarningShown = false;
+        }
+
+        RefreshDistanceColumn();
+    }
+
+    private void RefreshDistanceColumn()
+    {
+        if (_displayRows.Count == 0)
+        {
+            return;
+        }
+
+        RowsList.ItemsSource = null;
+        RowsList.ItemsSource = _displayRows.ToList();
     }
 
     private async void ApplyFilter_Click(object sender, RoutedEventArgs e)
@@ -406,6 +499,7 @@ public sealed partial class DatabasePage : Page
             var truncated = rows.Count > MaxRows;
             var display = truncated ? rows.Take(MaxRows).ToList() : rows;
 
+            _displayRows = display;
             RowsList.ItemsSource = display;
             EmptyText.Text = filter is null
                 ? "No rows stored yet. Import a CSV first."
@@ -440,6 +534,7 @@ public sealed partial class DatabasePage : Page
 
     private void ShowStatus(InfoBarSeverity severity, string title, string message)
     {
+        _referenceWarningShown = false;
         StatusInfoBar.Severity = severity;
         StatusInfoBar.Title = title;
         StatusInfoBar.Message = message;
