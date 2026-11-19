@@ -15,6 +15,7 @@ public sealed partial class DatabasePage : Page
     private const int MaxRows = 1000;
 
     private readonly bool _initialized;
+    private readonly RowSorter _rowSorter = new();
     private IReadOnlyList<GeofenceSummary> _geofences = [];
     private IReadOnlyList<StoredRadiosondeReading> _displayRows = [];
     private bool _referenceWarningShown;
@@ -23,6 +24,7 @@ public sealed partial class DatabasePage : Page
     {
         InitializeComponent();
         UpdateUnitLabels();
+        UpdateSortHeaders();
 
         AlternateLatitudeBox.Value = AppSettings.AlternateReferenceLatitude ?? double.NaN;
         AlternateLongitudeBox.Value = AppSettings.AlternateReferenceLongitude ?? double.NaN;
@@ -68,9 +70,92 @@ public sealed partial class DatabasePage : Page
         RadiusUnitText.Text = AppSettings.UnitsLabel;
         MaxAglBox.Header = $"Max AGL ({AppSettings.AltitudeLabel})";
         MaxAltBox.Header = $"Max landing alt ({AppSettings.AltitudeLabel})";
-        DistanceHeaderText.Text = $"Distance ({AppSettings.UnitsLabel})";
-        AltHeaderText.Text = $"Alt ({AppSettings.AltitudeLabel})";
-        AglHeaderText.Text = $"AGL ({AppSettings.AltitudeLabel})";
+        UpdateSortHeaders();
+    }
+
+    private static string BaseHeaderText(DatabaseSortColumn column) =>
+        column switch
+        {
+            DatabaseSortColumn.Id => "ID",
+            DatabaseSortColumn.Sonde => "Sonde",
+            DatabaseSortColumn.Received => "Received",
+            DatabaseSortColumn.Latitude => "Lat",
+            DatabaseSortColumn.Longitude => "Lon",
+            DatabaseSortColumn.Distance => $"Distance ({AppSettings.UnitsLabel})",
+            DatabaseSortColumn.Altitude => $"Alt ({AppSettings.AltitudeLabel})",
+            DatabaseSortColumn.Agl => $"AGL ({AppSettings.AltitudeLabel})",
+            DatabaseSortColumn.Type => "Type",
+            DatabaseSortColumn.Recovery => "Recovery",
+            DatabaseSortColumn.Favorites => "Favorites",
+            _ => string.Empty
+        };
+
+    private Button GetSortHeaderButton(DatabaseSortColumn column) =>
+        column switch
+        {
+            DatabaseSortColumn.Id => IdHeaderButton,
+            DatabaseSortColumn.Sonde => SondeHeaderButton,
+            DatabaseSortColumn.Received => ReceivedHeaderButton,
+            DatabaseSortColumn.Latitude => LatitudeHeaderButton,
+            DatabaseSortColumn.Longitude => LongitudeHeaderButton,
+            DatabaseSortColumn.Distance => DistanceHeaderButton,
+            DatabaseSortColumn.Altitude => AltHeaderButton,
+            DatabaseSortColumn.Agl => AglHeaderButton,
+            DatabaseSortColumn.Type => TypeHeaderButton,
+            DatabaseSortColumn.Recovery => RecoveryHeaderButton,
+            DatabaseSortColumn.Favorites => FavoritesHeaderButton,
+            _ => throw new ArgumentOutOfRangeException(nameof(column))
+        };
+
+    /// <summary>
+    /// Rebuilds each header caption from its base label plus the active sort
+    /// arrow, then applies the direction color and priority tooltip.
+    /// </summary>
+    private void UpdateSortHeaders()
+    {
+        foreach (var column in Enum.GetValues<DatabaseSortColumn>())
+        {
+            var button = GetSortHeaderButton(column);
+            var sort = _rowSorter.Sorts.FirstOrDefault(entry => entry.Column == column);
+            var label = BaseHeaderText(column);
+            var priority = _rowSorter.PriorityOf(column);
+            var total = _rowSorter.Sorts.Count;
+
+            button.Content = sort is null
+                ? label
+                : $"{label} {(sort.Direction == DatabaseSortDirection.Ascending ? "↑" : "↓")}";
+            button.Style = sort is null
+                ? (Style)Resources["SortHeaderButtonStyle"]
+                : (Style)Resources[sort.Direction == DatabaseSortDirection.Ascending
+                    ? "SortHeaderAscendingStyle"
+                    : "SortHeaderDescendingStyle"];
+
+            ToolTipService.SetToolTip(
+                button,
+                sort is null
+                    ? $"Click to sort by {label} (descending first)."
+                    : $"{label}: {(sort.Direction == DatabaseSortDirection.Ascending ? "ascending" : "descending")}, " +
+                      $"priority {priority} of {total}. Click to " +
+                      $"{(sort.Direction == DatabaseSortDirection.Descending ? "sort ascending" : "turn sorting off")}.");
+        }
+    }
+
+    private void SortHeader_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button ||
+            !Enum.TryParse(button.Tag as string, out DatabaseSortColumn column))
+        {
+            return;
+        }
+
+        _rowSorter.Cycle(column);
+        UpdateSortHeaders();
+        ApplySort();
+    }
+
+    private void ApplySort()
+    {
+        RowsList.ItemsSource = _rowSorter.Apply(_displayRows, AppSettings.ActiveReferencePosition);
     }
 
     private async void DatabasePage_Loaded(object sender, RoutedEventArgs e)
@@ -168,13 +253,7 @@ public sealed partial class DatabasePage : Page
 
     private void RefreshDistanceColumn()
     {
-        if (_displayRows.Count == 0)
-        {
-            return;
-        }
-
-        RowsList.ItemsSource = null;
-        RowsList.ItemsSource = _displayRows.ToList();
+        ApplySort();
     }
 
     private async void ApplyFilter_Click(object sender, RoutedEventArgs e)
@@ -500,7 +579,7 @@ public sealed partial class DatabasePage : Page
             var display = truncated ? rows.Take(MaxRows).ToList() : rows;
 
             _displayRows = display;
-            RowsList.ItemsSource = display;
+            ApplySort();
             EmptyText.Text = filter is null
                 ? "No rows stored yet. Import a CSV first."
                 : "No rows match this filter.";

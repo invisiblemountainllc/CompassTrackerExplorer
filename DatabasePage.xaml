@@ -9,6 +9,35 @@
     xmlns:services="using:CompassTrackerExplorer.Services"
     mc:Ignorable="d">
 
+    <Page.Resources>
+        <Style x:Key="SortHeaderButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="FontSize" Value="{ThemeResource CaptionTextBlockFontSize}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+
+        <Style
+            x:Key="SortHeaderAscendingStyle"
+            BasedOn="{StaticResource SortHeaderButtonStyle}"
+            TargetType="Button">
+            <Setter Property="Foreground" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+        </Style>
+
+        <Style
+            x:Key="SortHeaderDescendingStyle"
+            BasedOn="{StaticResource SortHeaderButtonStyle}"
+            TargetType="Button">
+            <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCautionBrush}" />
+        </Style>
+    </Page.Resources>
+
     <Grid Padding="20,52,20,20" RowSpacing="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -402,41 +431,116 @@
                     ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="44" />
-                        <ColumnDefinition Width="90" />
-                        <ColumnDefinition Width="120" />
+                        <ColumnDefinition Width="88" />
+                        <ColumnDefinition Width="118" />
                         <ColumnDefinition Width="88" />
                         <ColumnDefinition Width="92" />
-                        <ColumnDefinition Width="88" />
-                        <ColumnDefinition Width="72" />
-                        <ColumnDefinition Width="72" />
-                        <ColumnDefinition Width="56" />
-                        <ColumnDefinition Width="64" />
-                        <ColumnDefinition Width="64" />
+                        <ColumnDefinition Width="92" />
+                        <ColumnDefinition Width="76" />
+                        <ColumnDefinition Width="76" />
+                        <ColumnDefinition Width="60" />
+                        <ColumnDefinition Width="70" />
+                        <ColumnDefinition Width="70" />
                     </Grid.ColumnDefinitions>
 
-                    <TextBlock Grid.Column="0" Style="{StaticResource CaptionTextBlockStyle}" Text="ID" />
-                    <TextBlock Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" Text="Sonde" />
-                    <TextBlock Grid.Column="2" Style="{StaticResource CaptionTextBlockStyle}" Text="Received" />
-                    <TextBlock Grid.Column="3" Style="{StaticResource CaptionTextBlockStyle}" Text="Lat" />
-                    <TextBlock Grid.Column="4" Style="{StaticResource CaptionTextBlockStyle}" Text="Lon" />
-                    <TextBlock
-                        x:Name="DistanceHeaderText"
+                    <Button
+                        x:Name="IdHeaderButton"
+                        AutomationProperties.AutomationId="SortHeaderId"
+                        AutomationProperties.Name="Sort by ID"
+                        Click="SortHeader_Click"
+                        Content="ID"
+                        Style="{StaticResource SortHeaderButtonStyle}"
+                        Tag="Id" />
+                    <Button
+                        x:Name="SondeHeaderButton"
+                        Grid.Column="1"
+                        AutomationProperties.AutomationId="SortHeaderSonde"
+                        AutomationProperties.Name="Sort by sonde"
+                        Click="SortHeader_Click"
+                        Content="Sonde"
+                        Style="{StaticResource SortHeaderButtonStyle}"
+                        Tag="Sonde" />
+                    <Button
+                        x:Name="ReceivedHeaderButton"
+                        Grid.Column="2"
+                        AutomationProperties.AutomationId="SortHeaderReceived"
+                        AutomationProperties.Name="Sort by received date"
+                        Click="SortHeader_Click"
+                        Content="Received"
+                        Style="{StaticResource SortHeaderButtonStyle}"
+                        Tag="Received" />
+                    <Button
+                        x:Name="LatitudeHeaderButton"
+                        Grid.Column="3"
+                        AutomationProperties.AutomationId="SortHeaderLatitude"
+                        AutomationProperties.Name="Sort by latitude"
+                        Click="SortHeader_Click"
+                        Content="Lat"
+                        Style="{StaticResource SortHeaderButtonStyle}"
+                        Tag="Latitude" />
+                    <Button
+                        x:Name="LongitudeHeaderButton"
+                        Grid.Column="4"
+                        AutomationProperties.AutomationId="SortHeaderLongitude"
+                        AutomationProperties.Name="Sort by longitude"
+                        Click="SortHeader_Click"
+                        Content="Lon"
+                        Style="{StaticResource SortHeaderButtonStyle}"
+                        Tag="Longitude" />
+                    <Button
+                        x:Name="DistanceHeaderButton"
                         Grid.Column="5"
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Text="Distance" />
-                    <TextBlock
-                        x:Name="AltHeaderText"
+                        AutomationProperties.AutomationId="SortHeaderDistance"
+                        AutomationProperties.Name="Sort by distance"
+                        Click="SortHeader_Click"
+                        Content="Distance"
+                        Style="{StaticResource SortHeaderButtonStyle}"
+                        Tag="Distance" />
+                    <Button
+                        x:Name="AltHeaderButton"
                         Grid.Column="6"
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Text="Alt" />
-                    <TextBlock
-                        x:Name="AglHeaderText"
+                        AutomationProperties.AutomationId="SortHeaderAltitude"
+                        AutomationProperties.Name="Sort by landing altitude"
+                        Click="SortHeader_Click"
+                        Content="Alt"
+                        Style="{StaticResource SortHeaderButtonStyle}"
+                        Tag="Altitude" />
+                    <Button
+                        x:Name="AglHeaderButton"
                         Grid.Column="7"
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Text="AGL" />
-                    <TextBlock Grid.Column="8" Style="{StaticResource CaptionTextBlockStyle}" Text="Type" />
-                    <TextBlock Grid.Column="9" Style="{StaticResource CaptionTextBlockStyle}" Text="Recovery" />
-                    <TextBlock Grid.Column="10" Style="{StaticResource CaptionTextBlockStyle}" Text="Favorites" />
+                        AutomationProperties.AutomationId="SortHeaderAgl"
+                        AutomationProperties.Name="Sort by AGL"
+                        Click="SortHeader_Click"
+                        Content="AGL"
+                        Style="{StaticResource SortHeaderButtonStyle}"
+                        Tag="Agl" />
+                    <Button
+                        x:Name="TypeHeaderButton"
+                        Grid.Column="8"
+                        AutomationProperties.AutomationId="SortHeaderType"
+                        AutomationProperties.Name="Sort by type"
+                        Click="SortHeader_Click"
+                        Content="Type"
+                        Style="{StaticResource SortHeaderButtonStyle}"
+                        Tag="Type" />
+                    <Button
+                        x:Name="RecoveryHeaderButton"
+                        Grid.Column="9"
+                        AutomationProperties.AutomationId="SortHeaderRecovery"
+                        AutomationProperties.Name="Sort by recovery"
+                        Click="SortHeader_Click"
+                        Content="Recovery"
+                        Style="{StaticResource SortHeaderButtonStyle}"
+                        Tag="Recovery" />
+                    <Button
+                        x:Name="FavoritesHeaderButton"
+                        Grid.Column="10"
+                        AutomationProperties.AutomationId="SortHeaderFavorites"
+                        AutomationProperties.Name="Sort by favorites"
+                        Click="SortHeader_Click"
+                        Content="Favorites"
+                        Style="{StaticResource SortHeaderButtonStyle}"
+                        Tag="Favorites" />
                 </Grid>
 
                 <ListView
@@ -456,16 +560,16 @@
                             <Grid ColumnSpacing="8">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="44" />
-                                    <ColumnDefinition Width="90" />
-                                    <ColumnDefinition Width="120" />
+                                    <ColumnDefinition Width="88" />
+                                    <ColumnDefinition Width="118" />
                                     <ColumnDefinition Width="88" />
                                     <ColumnDefinition Width="92" />
-                                    <ColumnDefinition Width="88" />
-                                    <ColumnDefinition Width="72" />
-                                    <ColumnDefinition Width="72" />
-                                    <ColumnDefinition Width="56" />
-                                    <ColumnDefinition Width="64" />
-                                    <ColumnDefinition Width="64" />
+                                    <ColumnDefinition Width="92" />
+                                    <ColumnDefinition Width="76" />
+                                    <ColumnDefinition Width="76" />
+                                    <ColumnDefinition Width="60" />
+                                    <ColumnDefinition Width="70" />
+                                    <ColumnDefinition Width="70" />
                                 </Grid.ColumnDefinitions>
 
                                 <TextBlock
