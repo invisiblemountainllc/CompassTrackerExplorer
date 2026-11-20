@@ -36,6 +36,37 @@
             TargetType="Button">
             <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCautionBrush}" />
         </Style>
+
+        <MenuFlyout x:Name="RowContextMenu">
+            <MenuFlyoutItem
+                x:Name="FavoriteMenuItem"
+                AutomationProperties.AutomationId="FavoriteSelectedRows"
+                Click="FavoriteSelectedRows_Click"
+                Text="Set selected rows to favorites">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon Glyph="&#xE734;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
+            <MenuFlyoutItem
+                x:Name="MarkDeleteMenuItem"
+                AutomationProperties.AutomationId="MarkSelectedRowsForDeletion"
+                Click="MarkSelectedRowsForDeletion_Click"
+                Text="Mark selected rows for deletion">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon Glyph="&#xE74D;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
+            <MenuFlyoutSeparator />
+            <MenuFlyoutItem
+                x:Name="DeleteMenuItem"
+                AutomationProperties.AutomationId="DeleteSelectedRows"
+                Click="DeleteSelectedRows_Click"
+                Text="Delete selected rows directly...">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon Glyph="&#xE711;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
+        </MenuFlyout>
     </Page.Resources>
 
     <Grid Padding="20,52,20,20" RowSpacing="12">
@@ -441,6 +472,7 @@
                         <ColumnDefinition Width="60" />
                         <ColumnDefinition Width="70" />
                         <ColumnDefinition Width="70" />
+                        <ColumnDefinition Width="92" />
                     </Grid.ColumnDefinitions>
 
                     <Button
@@ -541,13 +573,24 @@
                         Content="Favorites"
                         Style="{StaticResource SortHeaderButtonStyle}"
                         Tag="Favorites" />
+                    <Button
+                        x:Name="MarkDeleteHeaderButton"
+                        Grid.Column="11"
+                        AutomationProperties.AutomationId="SortHeaderMarkDelete"
+                        AutomationProperties.Name="Sort by mark for deletion"
+                        Click="SortHeader_Click"
+                        Content="MarkDelete"
+                        Style="{StaticResource SortHeaderButtonStyle}"
+                        Tag="MarkDelete" />
                 </Grid>
 
                 <ListView
                     x:Name="RowsList"
                     Grid.Row="1"
                     AutomationProperties.Name="Stored radiosonde rows"
-                    SelectionMode="None">
+                    PointerPressed="RowsList_PointerPressed"
+                    RightTapped="RowsList_RightTapped"
+                    SelectionMode="Extended">
                     <ListView.ItemContainerStyle>
                         <Style TargetType="ListViewItem">
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -570,6 +613,7 @@
                                     <ColumnDefinition Width="60" />
                                     <ColumnDefinition Width="70" />
                                     <ColumnDefinition Width="70" />
+                                    <ColumnDefinition Width="92" />
                                 </Grid.ColumnDefinitions>
 
                                 <TextBlock
@@ -614,6 +658,9 @@
                                 <TextBlock
                                     Grid.Column="10"
                                     Text="{x:Bind local:DatabasePage.FormatFavorites(Favorites), Mode=OneTime}" />
+                                <TextBlock
+                                    Grid.Column="11"
+                                    Text="{x:Bind local:DatabasePage.FormatMarkDelete(MarkDelete), Mode=OneTime}" />
                             </Grid>
                         </DataTemplate>
                     </ListView.ItemTemplate>

@@ -106,15 +106,17 @@ public static class KmlExportService
             builder.AppendLine($"        <name>{Escape(name)}</name>");
             builder.AppendLine("        <styleUrl>#sondeMarker</styleUrl>");
 
-            if (row.TimeReceived is { } timestamp)
-            {
-                builder.AppendLine("        <TimeStamp>");
-                builder.AppendLine($"          <when>{timestamp.UtcDateTime.ToString("O", CultureInfo.InvariantCulture)}</when>");
-                builder.AppendLine("        </TimeStamp>");
-            }
-
             builder.AppendLine("        <ExtendedData>");
             AppendData(builder, "RadiosondeID", row.RadiosondeId);
+
+            // Google Earth Web rejects <TimeStamp>, so the receive time is
+            // carried as ordinary ExtendedData text instead.
+            if (row.TimeReceived is { } receivedTime)
+            {
+                AppendData(builder, "TimeReceived",
+                    receivedTime.UtcDateTime.ToString("O", CultureInfo.InvariantCulture));
+            }
+
             AppendData(builder, "PredictedLat", FormatNumber(row.Lat));
             AppendData(builder, "PredictedLon", FormatNumber(row.Lon));
             AppendData(builder, "PredictedAlt", FormatNumber(row.Alt));
@@ -193,8 +195,8 @@ public static class KmlExportService
                 circle.RadiusMeters / 1000.0);
 
             var radiusText = units == DistanceUnit.Miles
-                ? $"{circle.RadiusMeters / 0.3048:0.##} ft"
-                : $"{circle.RadiusMeters:0.##} m";
+                ? $"{circle.RadiusMeters / 1609.344:0.##} mi"
+                : $"{circle.RadiusMeters / 1000.0:0.##} km";
             var circleName = $"Reference circle — {radiusText}";
             var circleDescription =
                 $"User reference position at {FormatNumber(circle.Latitude)}, {FormatNumber(circle.Longitude)}; " +

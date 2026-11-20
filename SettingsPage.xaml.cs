@@ -151,9 +151,8 @@ public sealed partial class SettingsPage : Page
 
     private void UpdateReferenceUnitLabels()
     {
-        var label = AppSettings.ReferenceRadiusLabel;
-        ReferenceAltitudeBox.Header = $"Altitude ({label})";
-        ReferenceRadiusBox.Header = $"Radius ({label})";
+        ReferenceAltitudeBox.Header = $"Altitude ({AppSettings.AltitudeLabel})";
+        ReferenceRadiusBox.Header = $"Radius ({AppSettings.ReferenceRadiusLabel})";
     }
 
     private void SetReferenceBoxes(double latitude, double longitude, double altitude, double radius)

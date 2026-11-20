@@ -49,7 +49,7 @@
                     <TextBlock
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         Style="{StaticResource BodyTextBlockStyle}"
-                        Text="Set the location used to draw the reference circle on KML exports. Latitude and longitude are WGS 84 decimal degrees. Altitude and radius are in meters for Metric and feet for Imperial; altitude is saved as a reference value but is not used to draw the circle."
+                        Text="Set the location used to draw the reference circle on KML exports. Latitude and longitude are WGS 84 decimal degrees. Radius is in kilometers for Metric and miles for Imperial; altitude is in meters for Metric and feet for Imperial. Altitude is saved as a reference value but is not used to draw the circle."
                         TextWrapping="Wrap" />
 
                     <Grid ColumnSpacing="12" RowSpacing="12">
@@ -94,7 +94,7 @@
                             Grid.Column="3"
                             AutomationProperties.AutomationId="ReferenceRadius"
                             AutomationProperties.Name="Reference radius"
-                            Header="Radius (m)"
+                            Header="Radius (km)"
                             Minimum="0"
                             SpinButtonPlacementMode="Compact"
                             ValueChanged="ReferenceRadiusBox_ValueChanged" />

@@ -2,6 +2,8 @@ using System.Globalization;
 using CompassTrackerExplorer.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 
 namespace CompassTrackerExplorer;
 
@@ -19,6 +21,8 @@ public sealed partial class DatabasePage : Page
     private IReadOnlyList<GeofenceSummary> _geofences = [];
     private IReadOnlyList<StoredRadiosondeReading> _displayRows = [];
     private bool _referenceWarningShown;
+    private bool _rowActionInProgress;
+    private List<long>? _selectionBeforeRightClick;
 
     public DatabasePage()
     {
@@ -65,6 +69,8 @@ public sealed partial class DatabasePage : Page
 
     public static string FormatFavorites(bool value) => value ? "Yes" : "No";
 
+    public static string FormatMarkDelete(bool value) => value ? "Yes" : "No";
+
     private void UpdateUnitLabels()
     {
         RadiusUnitText.Text = AppSettings.UnitsLabel;
@@ -87,6 +93,7 @@ public sealed partial class DatabasePage : Page
             DatabaseSortColumn.Type => "Type",
             DatabaseSortColumn.Recovery => "Recovery",
             DatabaseSortColumn.Favorites => "Favorites",
+            DatabaseSortColumn.MarkDelete => "MarkDelete",
             _ => string.Empty
         };
 
@@ -104,6 +111,7 @@ public sealed partial class DatabasePage : Page
             DatabaseSortColumn.Type => TypeHeaderButton,
             DatabaseSortColumn.Recovery => RecoveryHeaderButton,
             DatabaseSortColumn.Favorites => FavoritesHeaderButton,
+            DatabaseSortColumn.MarkDelete => MarkDeleteHeaderButton,
             _ => throw new ArgumentOutOfRangeException(nameof(column))
         };
 
@@ -157,6 +165,238 @@ public sealed partial class DatabasePage : Page
     {
         RowsList.ItemsSource = _rowSorter.Apply(_displayRows, AppSettings.ActiveReferencePosition);
     }
+
+    /// <summary>
+    /// ListView collapses an existing multi-row selection on right-click before
+    /// RightTapped fires, so remember the selection while the button is down.
+    /// </summary>
+    private void RowsList_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (e.GetCurrentPoint(RowsList).Properties.IsRightButtonPressed)
+        {
+            _selectionBeforeRightClick = SelectedRowIds();
+        }
+        else
+        {
+            _selectionBeforeRightClick = null;
+        }
+    }
+
+    /// <summary>
+    /// Right-clicking keeps an existing multi-row selection; right-clicking an
+    /// unselected row selects only that row, matching the usual file-explorer
+    /// convention before the context menu opens.
+    /// </summary>
+    private void RowsList_RightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        if (_rowActionInProgress)
+        {
+            return;
+        }
+
+        var previousIds = _selectionBeforeRightClick;
+        _selectionBeforeRightClick = null;
+
+        var row = FindRowFromRightTap(e);
+        if (row is null)
+        {
+            return;
+        }
+
+        if (previousIds is not null && previousIds.Contains(row.Id))
+        {
+            RestoreSelection(previousIds);
+        }
+        else if (!RowsList.SelectedItems.OfType<StoredRadiosondeReading>().Contains(row))
+        {
+            RowsList.SelectedItem = row;
+        }
+
+        var count = RowsList.SelectedItems.Count;
+        if (count == 0)
+        {
+            return;
+        }
+
+        FavoriteMenuItem.Text = count == 1
+            ? "Set selected row to favorites"
+            : $"Set {count:N0} selected rows to favorites";
+        MarkDeleteMenuItem.Text = count == 1
+            ? "Mark selected row for deletion"
+            : $"Mark {count:N0} selected rows for deletion";
+        DeleteMenuItem.Text = count == 1
+            ? "Delete selected row directly..."
+            : $"Delete {count:N0} selected rows directly...";
+
+        if (RowContextMenu.IsOpen)
+        {
+            RowContextMenu.Hide();
+        }
+
+        RowContextMenu.ShowAt(RowsList, e.GetPosition(RowsList));
+    }
+
+    /// <summary>
+    /// Finds the row under the pointer. The source data context is checked
+    /// first, then the rendered container at the pointer position, so a tooltip
+    /// or other popup element can still resolve back to its row.
+    /// </summary>
+    private StoredRadiosondeReading? FindRowFromRightTap(RightTappedRoutedEventArgs e)
+    {
+        DependencyObject? element = e.OriginalSource as DependencyObject;
+        while (element is not null)
+        {
+            if (element is FrameworkElement frameworkElement &&
+                frameworkElement.DataContext is StoredRadiosondeReading sourceRow)
+            {
+                return sourceRow;
+            }
+
+            element = VisualTreeHelper.GetParent(element);
+        }
+
+        var position = e.GetPosition(RowsList);
+        for (var i = 0; i < RowsList.Items.Count; i++)
+        {
+            if (RowsList.ContainerFromIndex(i) is not FrameworkElement container ||
+                container.DataContext is not StoredRadiosondeReading containerRow)
+            {
+                continue;
+            }
+
+            var bounds = container.TransformToVisual(RowsList).TransformBounds(
+                new Windows.Foundation.Rect(0, 0, container.ActualWidth, container.ActualHeight));
+
+            if (position.X >= bounds.X && position.X <= bounds.X + bounds.Width &&
+                position.Y >= bounds.Y && position.Y <= bounds.Y + bounds.Height)
+            {
+                return containerRow;
+            }
+        }
+
+        return null;
+    }
+
+    private void RestoreSelection(IReadOnlyCollection<long> ids)
+    {
+        var idSet = ids.ToHashSet();
+        var rows = RowsList.Items
+            .OfType<StoredRadiosondeReading>()
+            .Where(row => idSet.Contains(row.Id))
+            .ToList();
+
+        RowsList.SelectedItems.Clear();
+        foreach (var row in rows)
+        {
+            RowsList.SelectedItems.Add(row);
+        }
+    }
+
+    private List<long> SelectedRowIds() =>
+        RowsList.SelectedItems
+            .OfType<StoredRadiosondeReading>()
+            .Select(row => row.Id)
+            .ToList();
+
+    private async void FavoriteSelectedRows_Click(object sender, RoutedEventArgs e)
+    {
+        var ids = SelectedRowIds();
+        if (ids.Count == 0 || _rowActionInProgress)
+        {
+            return;
+        }
+
+        _rowActionInProgress = true;
+        try
+        {
+            var changed = await App.Database.SetRadiosondeFavoritesAsync(ids);
+            await ReloadRowsAsync();
+            ShowStatus(InfoBarSeverity.Success, "Favorites updated",
+                $"{changed:N0} row{(changed == 1 ? string.Empty : "s")} set as favorites.");
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(InfoBarSeverity.Error, "Could not update favorites", ex.Message);
+        }
+        finally
+        {
+            _rowActionInProgress = false;
+        }
+    }
+
+    private async void MarkSelectedRowsForDeletion_Click(object sender, RoutedEventArgs e)
+    {
+        var ids = SelectedRowIds();
+        if (ids.Count == 0 || _rowActionInProgress)
+        {
+            return;
+        }
+
+        _rowActionInProgress = true;
+        try
+        {
+            var changed = await App.Database.SetRadiosondeMarkDeleteAsync(ids);
+            await ReloadRowsAsync();
+            ShowStatus(InfoBarSeverity.Success, "Rows marked for deletion",
+                $"{changed:N0} row{(changed == 1 ? string.Empty : "s")} marked for deletion.");
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(InfoBarSeverity.Error, "Could not mark rows for deletion", ex.Message);
+        }
+        finally
+        {
+            _rowActionInProgress = false;
+        }
+    }
+
+    private async void DeleteSelectedRows_Click(object sender, RoutedEventArgs e)
+    {
+        var ids = SelectedRowIds();
+        if (ids.Count == 0 || _rowActionInProgress)
+        {
+            return;
+        }
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "Delete selected rows?",
+            Content = new TextBlock
+            {
+                Text = $"Permanently delete {ids.Count:N0} selected row{(ids.Count == 1 ? string.Empty : "s")}? " +
+                       "This action cannot be undone.",
+                TextWrapping = TextWrapping.Wrap
+            },
+            PrimaryButtonText = "Delete",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close
+        };
+
+        _rowActionInProgress = true;
+        try
+        {
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+            {
+                return;
+            }
+
+            var deleted = await App.Database.DeleteRadiosondeReadingsByIdsAsync(ids);
+            await ReloadRowsAsync();
+            ShowStatus(InfoBarSeverity.Success, "Rows deleted",
+                $"{deleted:N0} row{(deleted == 1 ? string.Empty : "s")} permanently deleted.");
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(InfoBarSeverity.Error, "Could not delete rows", ex.Message);
+        }
+        finally
+        {
+            _rowActionInProgress = false;
+        }
+    }
+
+    private async Task ReloadRowsAsync() => await LoadAsync(FilterState.Current);
 
     private async void DatabasePage_Loaded(object sender, RoutedEventArgs e)
     {

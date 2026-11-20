@@ -217,23 +217,22 @@ public static class AppSettings
     public static string AltitudeLabel => Units == DistanceUnit.Miles ? "ft" : "m";
 
     /// <summary>
-    /// Reference radius uses the same feet/meters unit as altitude, unlike the
-    /// kilometers/miles used by the database radius filter.
+    /// Reference radius uses kilometers/miles, like the database radius filter.
+    /// Altitude keeps its own feet/meters unit (see <see cref="AltitudeLabel"/>).
     /// </summary>
-    public static string ReferenceRadiusLabel => AltitudeLabel;
+    public static string ReferenceRadiusLabel => UnitsLabel;
 
     /// <summary>
-    /// Converts a reference radius typed in the user's unit (feet or meters)
+    /// Converts a reference radius typed in the user's unit (miles or kilometers)
     /// into the meters used to store it.
     /// </summary>
-    public static double ToReferenceMeters(double value) =>
-        Units == DistanceUnit.Miles ? value * 0.3048 : value;
+    public static double ToReferenceMeters(double value) => ToMeters(value);
 
     /// <summary>
-    /// Converts a stored reference radius in meters into the user's unit.
+    /// Converts a stored reference radius in meters into the user's unit
+    /// (miles or kilometers).
     /// </summary>
-    public static double FromReferenceMeters(double meters) =>
-        Units == DistanceUnit.Miles ? meters / 0.3048 : meters;
+    public static double FromReferenceMeters(double meters) => FromMeters(meters);
 
     public static double ToKilometers(double value) =>
         Units == DistanceUnit.Miles ? value * 1.609344 : value;

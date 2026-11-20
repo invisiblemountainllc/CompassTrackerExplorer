@@ -857,6 +857,80 @@ public sealed class DatabaseService
         return await command.ExecuteNonQueryAsync();
     }
 
+    /// <summary>
+    /// Sets Favorites = 1 for the supplied row ids and returns the number of
+    /// rows changed. Ids are chunked to stay within SQLite's parameter limit.
+    /// </summary>
+    public Task<int> SetRadiosondeFavoritesAsync(IReadOnlyCollection<long> ids) =>
+        SetRadiosondeFlagAsync(ids, "Favorites");
+
+    /// <summary>
+    /// Sets MarkDelete = 1 for the supplied row ids and returns the number of
+    /// rows changed. Ids are chunked to stay within SQLite's parameter limit.
+    /// </summary>
+    public Task<int> SetRadiosondeMarkDeleteAsync(IReadOnlyCollection<long> ids) =>
+        SetRadiosondeFlagAsync(ids, "MarkDelete");
+
+    private async Task<int> SetRadiosondeFlagAsync(IReadOnlyCollection<long> ids, string column)
+    {
+        if (ids.Count == 0)
+        {
+            return 0;
+        }
+
+        await using var connection = await OpenConnectionAsync();
+        using var transaction = connection.BeginTransaction();
+
+        const int chunkSize = 400;
+        var changed = 0;
+        var chunk = new List<long>(chunkSize);
+
+        foreach (var id in ids)
+        {
+            chunk.Add(id);
+            if (chunk.Count == chunkSize)
+            {
+                changed += await SetFlagChunkAsync(connection, transaction, chunk, column);
+                chunk.Clear();
+            }
+        }
+
+        if (chunk.Count > 0)
+        {
+            changed += await SetFlagChunkAsync(connection, transaction, chunk, column);
+        }
+
+        transaction.Commit();
+        return changed;
+    }
+
+    private static async Task<int> SetFlagChunkAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        IReadOnlyList<long> ids,
+        string column)
+    {
+        var command = connection.CreateCommand();
+        command.Transaction = transaction;
+
+        var names = new StringBuilder();
+        for (var i = 0; i < ids.Count; i++)
+        {
+            if (i > 0)
+            {
+                names.Append(", ");
+            }
+
+            var parameter = $"$id{i}";
+            names.Append(parameter);
+            command.Parameters.AddWithValue(parameter, ids[i]);
+        }
+
+        // Column name is a fixed literal from the calling method, never user input.
+        command.CommandText = $"UPDATE RadiosondeReadings SET {column} = 1 WHERE Id IN ({names});";
+        return await command.ExecuteNonQueryAsync();
+    }
+
     private static StoredRadiosondeReading ReadStoredRow(SqliteDataReader reader) =>
         new(
             reader.GetInt64(0),

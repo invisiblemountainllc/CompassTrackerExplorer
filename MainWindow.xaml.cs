@@ -32,10 +32,11 @@ public sealed partial class MainWindow : Window
 
         AppWindow.SetIcon("Assets/AppIcon.ico");
 
-        // Size the window wide enough for the database filter panel (physical pixels).
+        // Size the window wide enough for the database filter panel and all
+        // database columns (physical pixels).
         var hwnd = Win32Interop.GetWindowFromWindowId(AppWindow.Id);
         var scale = GetDpiForWindow(hwnd) / 96.0;
-        AppWindow.Resize(new SizeInt32((int)(1000 * scale), (int)(720 * scale)));
+        AppWindow.Resize(new SizeInt32((int)(1280 * scale), (int)(720 * scale)));
 
         // Navigate the root frame to the main page on startup.
         RootFrame.Navigate(typeof(MainPage));

@@ -15,7 +15,8 @@ public enum DatabaseSortColumn
     Agl,
     Type,
     Recovery,
-    Favorites
+    Favorites,
+    MarkDelete
 }
 
 /// <summary>
@@ -170,6 +171,7 @@ public sealed class RowSorter
             DatabaseSortColumn.Type => row.Type,
             DatabaseSortColumn.Recovery => row.Recovery,
             DatabaseSortColumn.Favorites => row.Favorites,
+            DatabaseSortColumn.MarkDelete => row.MarkDelete,
             _ => null
         };
 
