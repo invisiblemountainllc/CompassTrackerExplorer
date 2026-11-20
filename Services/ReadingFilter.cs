@@ -7,8 +7,8 @@ namespace CompassTrackerExplorer.Services;
 /// <summary>
 /// The complete filter applied in the database view and used by the KML export:
 /// an optional spatial filter (radius or geofence) plus optional row detail
-/// filters. Thresholds are stored in feet so they survive a change of the
-/// user-facing altitude unit.
+/// filters. Altitude thresholds are stored in feet and distances in kilometers
+/// so they survive a change of the user-facing units.
 /// </summary>
 public sealed class ReadingFilter
 {
@@ -38,6 +38,30 @@ public sealed class ReadingFilter
 
     public bool ExcludeRecovered { get; init; }
 
+    /// <summary>
+    /// Keeps only rows flagged as favorites.
+    /// </summary>
+    public bool FavoritesOnly { get; init; }
+
+    /// <summary>
+    /// Keeps only rows flagged for deletion.
+    /// </summary>
+    public bool MarkDeleteOnly { get; init; }
+
+    /// <summary>
+    /// Keeps rows at or below this great-circle distance from
+    /// <see cref="MaxDistanceReference"/>, in kilometers. Rows without a
+    /// position are excluded when this is set.
+    /// </summary>
+    public double? MaxDistanceKilometers { get; init; }
+
+    /// <summary>
+    /// The position used by <see cref="MaxDistanceKilometers"/>, captured when
+    /// the filter is applied so later changes to the Settings or alternate
+    /// reference position do not change the filtered results.
+    /// </summary>
+    public GeoPoint? MaxDistanceReference { get; init; }
+
     private Regex? _sondePatternRegex;
 
     public bool HasSpatial => Spatial is not null;
@@ -45,10 +69,13 @@ public sealed class ReadingFilter
     public bool HasAttributes =>
         MaxAglFeet is not null ||
         MaxAltFeet is not null ||
+        MaxDistanceKilometers is not null ||
         StartDate is not null ||
         EndDate is not null ||
         !string.IsNullOrWhiteSpace(SondeIdPattern) ||
-        ExcludeRecovered;
+        ExcludeRecovered ||
+        FavoritesOnly ||
+        MarkDeleteOnly;
 
     public bool IsEmpty => !HasSpatial && !HasAttributes;
 
@@ -65,6 +92,15 @@ public sealed class ReadingFilter
     public DateTimeOffset? EndUtcExclusive => EndDate is { } date ? ToUtcStartOfLocalDay(date.AddDays(1)) : null;
 
     /// <summary>
+    /// Cheap bounds used to pre-filter the database by max distance, or null
+    /// when no usable distance reference is available.
+    /// </summary>
+    public (double MinLat, double MaxLat, double MinLon, double MaxLon)? GetMaxDistanceBounds() =>
+        MaxDistanceKilometers is { } kilometers && MaxDistanceReference is { } reference
+            ? GeoMath.GetBoundingBox(reference.Latitude, reference.Longitude, kilometers)
+            : null;
+
+    /// <summary>
     /// AGL in stored units (feet), or null when either altitude is missing.
     /// </summary>
     public static double? GetAgl(double? losAlt, double? alt) =>
@@ -72,8 +108,8 @@ public sealed class ReadingFilter
 
     /// <summary>
     /// Exact containment test applied after the database pre-filter. The
-    /// numeric and date criteria are already enforced by SQL, so only the
-    /// spatial test and the sonde id pattern are repeated here.
+    /// numeric, flag, and date criteria are already enforced by SQL, so only
+    /// the exact distance, spatial test, and sonde id pattern are repeated here.
     /// </summary>
     public bool Matches(StoredRadiosondeReading row)
     {
@@ -87,6 +123,15 @@ public sealed class ReadingFilter
             }
 
             if (!Spatial.Contains(latitude, longitude))
+            {
+                return false;
+            }
+        }
+
+        if (MaxDistanceKilometers is { } maxDistance)
+        {
+            var distance = DistanceDisplay.DistanceKilometers(row.Lat, row.Lon, MaxDistanceReference);
+            if (distance is null || distance > maxDistance)
             {
                 return false;
             }
@@ -115,7 +160,11 @@ public sealed class ReadingFilter
         StartDate = StartDate,
         EndDate = EndDate,
         SondeIdPattern = SondeIdPattern,
-        ExcludeRecovered = ExcludeRecovered
+        ExcludeRecovered = ExcludeRecovered,
+        FavoritesOnly = FavoritesOnly,
+        MarkDeleteOnly = MarkDeleteOnly,
+        MaxDistanceKilometers = MaxDistanceKilometers,
+        MaxDistanceReference = MaxDistanceReference
     };
 
     /// <summary>
@@ -145,6 +194,11 @@ public sealed class ReadingFilter
             parts.Add($"landing altitude at or below {FormatAltitude(maxAlt)}");
         }
 
+        if (MaxDistanceKilometers is { } maxDistance)
+        {
+            parts.Add($"distance at or below {FormatDistance(maxDistance)}");
+        }
+
         if (StartDate is { } start && EndDate is { } end)
         {
             parts.Add($"received {FormatDate(start)} to {FormatDate(end)} local time");
@@ -168,11 +222,24 @@ public sealed class ReadingFilter
             parts.Add("recovered sondes excluded");
         }
 
+        if (FavoritesOnly)
+        {
+            parts.Add("favorites only");
+        }
+
+        if (MarkDeleteOnly)
+        {
+            parts.Add("marked for deletion only");
+        }
+
         return string.Join(", ", parts);
     }
 
     private static string FormatAltitude(double feet) =>
         $"{AppSettings.FromFeet(feet).ToString("0.##", CultureInfo.CurrentCulture)} {AppSettings.AltitudeLabel}";
+
+    private static string FormatDistance(double kilometers) =>
+        $"{AppSettings.FromKilometers(kilometers).ToString("0.##", CultureInfo.CurrentCulture)} {AppSettings.UnitsLabel}";
 
     private static string FormatDate(DateOnly date) =>
         date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

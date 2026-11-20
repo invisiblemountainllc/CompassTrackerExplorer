@@ -322,9 +322,9 @@
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="130" />
                                 <ColumnDefinition Width="160" />
+                                <ColumnDefinition Width="150" />
                                 <ColumnDefinition Width="140" />
                                 <ColumnDefinition Width="140" />
-                                <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
 
                             <NumberBox
@@ -348,9 +348,20 @@
                                 SmallChange="100"
                                 SpinButtonPlacementMode="Hidden" />
 
+                            <NumberBox
+                                x:Name="MaxDistanceBox"
+                                Grid.Column="2"
+                                AutomationProperties.AutomationId="FilterMaxDistance"
+                                AutomationProperties.Name="Maximum distance"
+                                Header="Max distance"
+                                Minimum="0"
+                                PlaceholderText="Optional"
+                                SmallChange="10"
+                                SpinButtonPlacementMode="Hidden" />
+
                             <TextBox
                                 x:Name="StartDateBox"
-                                Grid.Column="2"
+                                Grid.Column="3"
                                 AutomationProperties.AutomationId="FilterStartDate"
                                 AutomationProperties.Name="Received from date"
                                 Header="Received from"
@@ -358,30 +369,51 @@
 
                             <TextBox
                                 x:Name="EndDateBox"
-                                Grid.Column="3"
+                                Grid.Column="4"
                                 AutomationProperties.AutomationId="FilterEndDate"
                                 AutomationProperties.Name="Received to date"
                                 Header="Received to"
                                 PlaceholderText="YYYY-MM-DD" />
+                        </Grid>
+
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150" />
+                                <ColumnDefinition Width="190" />
+                                <ColumnDefinition Width="190" />
+                                <ColumnDefinition Width="240" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <CheckBox
+                                x:Name="FavoritesOnlyCheck"
+                                Margin="0,0,0,6"
+                                VerticalAlignment="Bottom"
+                                AutomationProperties.AutomationId="FilterFavoritesOnly"
+                                AutomationProperties.Name="Favorites only"
+                                Content="Favorites only" />
+
+                            <CheckBox
+                                x:Name="MarkDeleteOnlyCheck"
+                                Grid.Column="1"
+                                Margin="0,0,0,6"
+                                VerticalAlignment="Bottom"
+                                AutomationProperties.AutomationId="FilterMarkDeleteOnly"
+                                AutomationProperties.Name="MarkDelete only"
+                                Content="MarkDelete only" />
 
                             <CheckBox
                                 x:Name="ExcludeRecoveredCheck"
-                                Grid.Column="4"
+                                Grid.Column="2"
                                 Margin="0,0,0,6"
                                 VerticalAlignment="Bottom"
                                 AutomationProperties.AutomationId="FilterExcludeRecovered"
                                 AutomationProperties.Name="Exclude recovered sondes"
                                 Content="Exclude recovered sondes" />
-                        </Grid>
-
-                        <Grid ColumnSpacing="10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="260" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
 
                             <TextBox
                                 x:Name="SondeIdPatternBox"
+                                Grid.Column="3"
                                 AutomationProperties.AutomationId="FilterSondePattern"
                                 AutomationProperties.Name="Sonde ID pattern"
                                 Header="Sonde ID pattern"
@@ -389,7 +421,7 @@
                                 PlaceholderText="Y05*" />
 
                             <TextBlock
-                                Grid.Column="1"
+                                Grid.Column="4"
                                 Margin="0,0,0,4"
                                 VerticalAlignment="Bottom"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"

@@ -513,7 +513,8 @@ public sealed class DatabaseService
     /// <summary>
     /// Returns stored radiosonde rows, newest first, optionally limited by a
     /// spatial filter (radius or geofence) and row detail filters such as AGL,
-    /// landing altitude, received date, sonde id pattern, and recovery state.
+    /// landing altitude, max distance, received date, sonde id pattern,
+    /// favorites, mark-for-deletion, and recovery state.
     /// </summary>
     public async Task<IReadOnlyList<StoredRadiosondeReading>> GetRadiosondeReadingsAsync(
         int limit = 1000,
@@ -533,6 +534,17 @@ public sealed class DatabaseService
             command.Parameters.AddWithValue("$maxLat", bounds.MaxLat);
             command.Parameters.AddWithValue("$minLon", bounds.MinLon);
             command.Parameters.AddWithValue("$maxLon", bounds.MaxLon);
+        }
+
+        if (filter?.GetMaxDistanceBounds() is { } distanceBounds)
+        {
+            conditions.Add("Lat IS NOT NULL AND Lon IS NOT NULL");
+            conditions.Add("Lat BETWEEN $distanceMinLat AND $distanceMaxLat");
+            conditions.Add("Lon BETWEEN $distanceMinLon AND $distanceMaxLon");
+            command.Parameters.AddWithValue("$distanceMinLat", distanceBounds.MinLat);
+            command.Parameters.AddWithValue("$distanceMaxLat", distanceBounds.MaxLat);
+            command.Parameters.AddWithValue("$distanceMinLon", distanceBounds.MinLon);
+            command.Parameters.AddWithValue("$distanceMaxLon", distanceBounds.MaxLon);
         }
 
         if (filter?.MaxAglFeet is { } maxAgl)
@@ -566,6 +578,16 @@ public sealed class DatabaseService
         if (filter?.ExcludeRecovered == true)
         {
             conditions.Add("(Recovery IS NULL OR Recovery = 0)");
+        }
+
+        if (filter?.FavoritesOnly == true)
+        {
+            conditions.Add("Favorites = 1");
+        }
+
+        if (filter?.MarkDeleteOnly == true)
+        {
+            conditions.Add("MarkDelete = 1");
         }
 
         if (filter is not null && !string.IsNullOrWhiteSpace(filter.SondeIdPattern))

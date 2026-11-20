@@ -10,7 +10,8 @@ namespace CompassTrackerExplorer;
 /// <summary>
 /// Shows the stored radiosonde rows in a scrollable list and filters them by
 /// distance from a position, by a saved geofence, and by row details such as
-/// AGL, landing altitude, received date, sonde id, and recovery state.
+/// AGL, landing altitude, max distance, received date, sonde id, favorites,
+/// mark-for-deletion, and recovery state.
 /// </summary>
 public sealed partial class DatabasePage : Page
 {
@@ -76,6 +77,7 @@ public sealed partial class DatabasePage : Page
         RadiusUnitText.Text = AppSettings.UnitsLabel;
         MaxAglBox.Header = $"Max AGL ({AppSettings.AltitudeLabel})";
         MaxAltBox.Header = $"Max landing alt ({AppSettings.AltitudeLabel})";
+        MaxDistanceBox.Header = $"Max distance ({AppSettings.UnitsLabel})";
         UpdateSortHeaders();
     }
 
@@ -529,10 +531,13 @@ public sealed partial class DatabasePage : Page
         RadiusBox.Value = double.NaN;
         MaxAglBox.Value = double.NaN;
         MaxAltBox.Value = double.NaN;
+        MaxDistanceBox.Value = double.NaN;
         StartDateBox.Text = string.Empty;
         EndDateBox.Text = string.Empty;
         SondeIdPatternBox.Text = string.Empty;
         ExcludeRecoveredCheck.IsChecked = false;
+        FavoritesOnlyCheck.IsChecked = false;
+        MarkDeleteOnlyCheck.IsChecked = false;
         GeofenceCombo.SelectedItem = null;
         GeofencePolarityToggle.IsOn = false;
         AttributeExpander.IsExpanded = false;
@@ -609,6 +614,9 @@ public sealed partial class DatabasePage : Page
     {
         MaxAglBox.Value = filter?.MaxAglFeet is { } maxAgl ? AppSettings.FromFeet(maxAgl) : double.NaN;
         MaxAltBox.Value = filter?.MaxAltFeet is { } maxAlt ? AppSettings.FromFeet(maxAlt) : double.NaN;
+        MaxDistanceBox.Value = filter?.MaxDistanceKilometers is { } maxDistance
+            ? AppSettings.FromKilometers(maxDistance)
+            : double.NaN;
         StartDateBox.Text = filter?.StartDate is { } start
             ? start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
             : string.Empty;
@@ -617,6 +625,8 @@ public sealed partial class DatabasePage : Page
             : string.Empty;
         SondeIdPatternBox.Text = filter?.SondeIdPattern ?? string.Empty;
         ExcludeRecoveredCheck.IsChecked = filter?.ExcludeRecovered == true;
+        FavoritesOnlyCheck.IsChecked = filter?.FavoritesOnly == true;
+        MarkDeleteOnlyCheck.IsChecked = filter?.MarkDeleteOnly == true;
     }
 
     private async Task<(ReadingFilter? Filter, string? Error)> BuildFilterAsync()
@@ -661,6 +671,8 @@ public sealed partial class DatabasePage : Page
         if (!TryReadAttributes(
                 out var maxAglFeet,
                 out var maxAltFeet,
+                out var maxDistanceKilometers,
+                out var maxDistanceReference,
                 out var startDate,
                 out var endDate,
                 out var pattern,
@@ -674,10 +686,14 @@ public sealed partial class DatabasePage : Page
             Spatial = spatial,
             MaxAglFeet = maxAglFeet,
             MaxAltFeet = maxAltFeet,
+            MaxDistanceKilometers = maxDistanceKilometers,
+            MaxDistanceReference = maxDistanceReference,
             StartDate = startDate,
             EndDate = endDate,
             SondeIdPattern = pattern,
-            ExcludeRecovered = ExcludeRecoveredCheck.IsChecked == true
+            ExcludeRecovered = ExcludeRecoveredCheck.IsChecked == true,
+            FavoritesOnly = FavoritesOnlyCheck.IsChecked == true,
+            MarkDeleteOnly = MarkDeleteOnlyCheck.IsChecked == true
         }, null);
     }
 
@@ -724,6 +740,8 @@ public sealed partial class DatabasePage : Page
     private bool TryReadAttributes(
         out double? maxAglFeet,
         out double? maxAltFeet,
+        out double? maxDistanceKilometers,
+        out GeoPoint? maxDistanceReference,
         out DateOnly? startDate,
         out DateOnly? endDate,
         out string? pattern,
@@ -731,6 +749,8 @@ public sealed partial class DatabasePage : Page
     {
         maxAglFeet = null;
         maxAltFeet = null;
+        maxDistanceKilometers = null;
+        maxDistanceReference = null;
         startDate = null;
         endDate = null;
         pattern = null;
@@ -757,6 +777,27 @@ public sealed partial class DatabasePage : Page
             }
 
             maxAltFeet = AppSettings.ToFeet(maxAlt);
+        }
+
+        var maxDistance = MaxDistanceBox.Value;
+        if (!double.IsNaN(maxDistance))
+        {
+            if (maxDistance < 0)
+            {
+                error = "Max distance must be 0 or greater.";
+                return false;
+            }
+
+            maxDistanceReference = AppSettings.ActiveReferencePosition;
+            if (maxDistanceReference is null)
+            {
+                error = AppSettings.UseAlternateReference
+                    ? "Enter an Alternate Ref Position before using Max distance."
+                    : "Set a Reference Position on the Settings page before using Max distance.";
+                return false;
+            }
+
+            maxDistanceKilometers = AppSettings.ToKilometers(maxDistance);
         }
 
         if (!TryParseOptionalDate(StartDateBox, "Received from", out startDate, out error) ||
