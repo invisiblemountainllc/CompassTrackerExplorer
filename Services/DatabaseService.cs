@@ -310,6 +310,103 @@ public sealed class DatabaseService
         return readings.Count;
     }
 
+    /// <summary>
+    /// Exchanges every RadiosondeReadings row between two database files in a
+    /// single transaction, so either both databases are swapped or neither is.
+    /// Row ids and all other column values travel with the rows; other tables
+    /// are left untouched.
+    /// </summary>
+    public static async Task<(int FirstCount, int SecondCount)> ExchangeRadiosondeReadingsAsync(
+        DatabaseService first,
+        DatabaseService second)
+    {
+        ArgumentNullException.ThrowIfNull(first);
+        ArgumentNullException.ThrowIfNull(second);
+
+        if (string.Equals(first.DatabasePath, second.DatabasePath, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException("The two databases must be different files.", nameof(second));
+        }
+
+        await using var connection = await first.OpenConnectionAsync();
+
+        var attach = connection.CreateCommand();
+        attach.CommandText = "ATTACH DATABASE $otherPath AS exchange_other;";
+        attach.Parameters.AddWithValue("$otherPath", second.DatabasePath);
+        await attach.ExecuteNonQueryAsync();
+
+        try
+        {
+            using var transaction = connection.BeginTransaction();
+
+            var firstCountCommand = connection.CreateCommand();
+            firstCountCommand.Transaction = transaction;
+            firstCountCommand.CommandText = "SELECT COUNT(*) FROM main.RadiosondeReadings;";
+            var firstCount = (long)(await firstCountCommand.ExecuteScalarAsync() ?? 0L);
+
+            var secondCountCommand = connection.CreateCommand();
+            secondCountCommand.Transaction = transaction;
+            secondCountCommand.CommandText = "SELECT COUNT(*) FROM exchange_other.RadiosondeReadings;";
+            var secondCount = (long)(await secondCountCommand.ExecuteScalarAsync() ?? 0L);
+
+            await ExecuteInTransactionAsync(
+                connection,
+                transaction,
+                "DROP TABLE IF EXISTS temp.ExchangeBackup;");
+            await ExecuteInTransactionAsync(
+                connection,
+                transaction,
+                "CREATE TEMP TABLE ExchangeBackup AS SELECT * FROM main.RadiosondeReadings;");
+            await ExecuteInTransactionAsync(
+                connection,
+                transaction,
+                "DELETE FROM main.RadiosondeReadings;");
+            await ExecuteInTransactionAsync(
+                connection,
+                transaction,
+                "INSERT INTO main.RadiosondeReadings SELECT * FROM exchange_other.RadiosondeReadings;");
+            await ExecuteInTransactionAsync(
+                connection,
+                transaction,
+                "DELETE FROM exchange_other.RadiosondeReadings;");
+            await ExecuteInTransactionAsync(
+                connection,
+                transaction,
+                "INSERT INTO exchange_other.RadiosondeReadings SELECT * FROM temp.ExchangeBackup;");
+            await ExecuteInTransactionAsync(
+                connection,
+                transaction,
+                "DROP TABLE temp.ExchangeBackup;");
+
+            transaction.Commit();
+            return ((int)firstCount, (int)secondCount);
+        }
+        finally
+        {
+            try
+            {
+                var detach = connection.CreateCommand();
+                detach.CommandText = "DETACH DATABASE exchange_other;";
+                await detach.ExecuteNonQueryAsync();
+            }
+            catch (SqliteException)
+            {
+                // The connection is about to close; a failed detach is harmless.
+            }
+        }
+    }
+
+    private static async Task ExecuteInTransactionAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        string sql)
+    {
+        var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = sql;
+        await command.ExecuteNonQueryAsync();
+    }
+
     private static async Task InsertRadiosondeReadingsAsync(
         SqliteConnection connection,
         SqliteTransaction transaction,

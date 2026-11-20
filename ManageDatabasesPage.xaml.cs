@@ -50,6 +50,16 @@ public sealed partial class ManageDatabasesPage : Page
         RestoreBackupButton.IsEnabled = !busy;
     }
 
+    private DatabaseOperation CurrentOperation =>
+        (DatabaseOperation)Math.Max(0, OperationCombo.SelectedIndex);
+
+    private void UpdateModeWarning()
+    {
+        // Exchanging the selections never copies or overwrites a database.
+        OverwriteWarning.IsOpen = ModeToggle.IsOn &&
+            CurrentOperation != DatabaseOperation.Exchange;
+    }
+
     // x:Bind formatters for the comparison lists.
     public static string FormatTime(DateTimeOffset? value) =>
         value?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.CurrentCulture) ?? "-";
@@ -120,6 +130,7 @@ public sealed partial class ManageDatabasesPage : Page
         }
 
         ClearComparison();
+        UpdateModeWarning();
     }
 
     private void ModeToggle_Toggled(object sender, RoutedEventArgs e)
@@ -129,7 +140,7 @@ public sealed partial class ManageDatabasesPage : Page
             return;
         }
 
-        OverwriteWarning.IsOpen = ModeToggle.IsOn;
+        UpdateModeWarning();
     }
 
     private void AliasBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -169,7 +180,7 @@ public sealed partial class ManageDatabasesPage : Page
 
         OperationCombo.SelectedIndex = 0;
         ModeToggle.IsOn = false;
-        OverwriteWarning.IsOpen = false;
+        UpdateModeWarning();
 
         _refreshing = false;
 
@@ -190,7 +201,7 @@ public sealed partial class ManageDatabasesPage : Page
             return;
         }
 
-        var operation = (DatabaseOperation)Math.Max(0, OperationCombo.SelectedIndex);
+        var operation = CurrentOperation;
 
         if (operation is DatabaseOperation.CheckDuplicatesA or DatabaseOperation.CheckDuplicatesB)
         {
@@ -201,6 +212,12 @@ public sealed partial class ManageDatabasesPage : Page
         if (a.ArchiveIndex == b.ArchiveIndex)
         {
             ShowStatus(InfoBarSeverity.Warning, "Choose different databases", "A and B must be different.");
+            return;
+        }
+
+        if (operation == DatabaseOperation.Exchange)
+        {
+            await RunExchangeAsync(a, b);
             return;
         }
 
@@ -222,6 +239,51 @@ public sealed partial class ManageDatabasesPage : Page
         catch (Exception ex)
         {
             ShowStatus(InfoBarSeverity.Error, "Operation failed", ex.Message);
+        }
+    }
+
+    private async Task RunExchangeAsync(DatabaseOption a, DatabaseOption b)
+    {
+        SetBusy(true);
+
+        try
+        {
+            var aLabel = GetLabel(a);
+            var bLabel = GetLabel(b);
+            var serviceA = GetService(a);
+            var serviceB = GetService(b);
+            var aCount = await serviceA.GetRadiosondeReadingCountAsync();
+            var bCount = await serviceB.GetRadiosondeReadingCountAsync();
+
+            var confirmed = await ConfirmAsync(
+                $"Exchange {aLabel} and {bLabel}?",
+                $"This swaps the contents of \"{aLabel}\" ({aCount:N0} row(s)) with " +
+                $"\"{bLabel}\" ({bCount:N0} row(s)). Both databases will be replaced " +
+                "with the other's rows. This cannot be undone!",
+                "Exchange");
+
+            if (!confirmed)
+            {
+                return;
+            }
+
+            var counts = await DatabaseService.ExchangeRadiosondeReadingsAsync(serviceA, serviceB);
+
+            ClearComparison();
+            await UpdateCountsAsync();
+            ShowStatus(
+                InfoBarSeverity.Success,
+                "Exchange complete",
+                $"Moved {counts.FirstCount:N0} row(s) from \"{aLabel}\" to \"{bLabel}\" and " +
+                $"{counts.SecondCount:N0} row(s) from \"{bLabel}\" to \"{aLabel}\".");
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(InfoBarSeverity.Error, "Exchange failed", ex.Message);
+        }
+        finally
+        {
+            SetBusy(false);
         }
     }
 
@@ -951,6 +1013,7 @@ public sealed partial class ManageDatabasesPage : Page
     {
         CopyAToB,
         CopyBToA,
+        Exchange,
         Compare,
         CheckDuplicatesA,
         CheckDuplicatesB

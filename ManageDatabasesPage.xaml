@@ -58,7 +58,7 @@
                     <TextBlock
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         Style="{StaticResource CaptionTextBlockStyle}"
-                        Text="Move or compare radiosonde rows between the main database and the ten archive databases, or check either database for duplicate sonde ids. A row is identified by its sonde id; when a database holds more than one row for a sonde, the row with the latest received time is used."
+                        Text="Move or compare radiosonde rows between the main database and the ten archive databases, exchange the contents of the two selected databases, or check either database for duplicate sonde ids. A row is identified by its sonde id; when a database holds more than one row for a sonde, the row with the latest received time is used."
                         TextWrapping="Wrap" />
 
                     <Grid ColumnSpacing="12">
@@ -98,6 +98,7 @@
                             SelectionChanged="OperationCombo_SelectionChanged">
                             <ComboBoxItem Content="Copy A to B" />
                             <ComboBoxItem Content="Copy B to A" />
+                            <ComboBoxItem Content="Exchange A and B" />
                             <ComboBoxItem Content="Compare A and B" />
                             <ComboBoxItem Content="Check A for duplicates" />
                             <ComboBoxItem Content="Check B for duplicates" />
