@@ -623,6 +623,29 @@
                     PointerPressed="RowsList_PointerPressed"
                     RightTapped="RowsList_RightTapped"
                     SelectionMode="Extended">
+                    <ListView.Resources>
+                        <ResourceDictionary>
+                            <ResourceDictionary.ThemeDictionaries>
+                                <ResourceDictionary x:Key="Light">
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#FF6A4B9E" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#FF7C5CB0" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="#FF5A3F88" />
+                                    <SolidColorBrush x:Key="ListViewItemForegroundSelected" Color="#FFFFFFFF" />
+                                    <SolidColorBrush x:Key="ListViewItemForegroundSelectedPointerOver" Color="#FFFFFFFF" />
+                                    <SolidColorBrush x:Key="ListViewItemForegroundSelectedPressed" Color="#FFFFFFFF" />
+                                </ResourceDictionary>
+                                <ResourceDictionary x:Key="Dark">
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#FF6A4B9E" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#FF7C5CB0" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="#FF5A3F88" />
+                                    <SolidColorBrush x:Key="ListViewItemForegroundSelected" Color="#FFFFFFFF" />
+                                    <SolidColorBrush x:Key="ListViewItemForegroundSelectedPointerOver" Color="#FFFFFFFF" />
+                                    <SolidColorBrush x:Key="ListViewItemForegroundSelectedPressed" Color="#FFFFFFFF" />
+                                </ResourceDictionary>
+                                <ResourceDictionary x:Key="HighContrast" />
+                            </ResourceDictionary.ThemeDictionaries>
+                        </ResourceDictionary>
+                    </ListView.Resources>
                     <ListView.ItemContainerStyle>
                         <Style TargetType="ListViewItem">
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -650,7 +673,6 @@
 
                                 <TextBlock
                                     Grid.Column="0"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                     Style="{StaticResource CaptionTextBlockStyle}"
                                     Text="{x:Bind Id, Mode=OneTime}" />
                                 <TextBlock
