@@ -72,12 +72,6 @@ public sealed partial class MainWindow : Window
                 case "dbutilities":
                     NavigateTo(typeof(DbUtilitiesPage));
                     break;
-                case "export":
-                    await ExportKmlAsync();
-                    break;
-                case "exportcsv":
-                    await ExportCsvAsync();
-                    break;
                 case "earth":
                     await OpenGoogleEarthAsync();
                     break;
@@ -129,7 +123,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async Task ExportKmlAsync()
+    internal async Task ExportKmlAsync()
     {
         if (_exportInProgress)
         {
@@ -229,7 +223,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async Task ExportCsvAsync()
+    internal async Task ExportCsvAsync()
     {
         if (_exportInProgress)
         {

@@ -28,7 +28,12 @@ public partial class App : Application
     /// Shared local SQLite database used by the app.
     /// </summary>
     public static DatabaseService Database { get; } = new();
-    
+
+    /// <summary>
+    /// The main application window. Pages use it for window-scoped pickers.
+    /// </summary>
+    public Window? RootWindow => _window;
+
     /// <summary>
     /// Initializes the singleton application object.  This is the first line of authored code
     /// executed, and as such is the logical equivalent of main() or WinMain().

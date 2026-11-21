@@ -599,6 +599,22 @@ public sealed partial class DatabasePage : Page
         await LoadAsync(null);
     }
 
+    private async void ExportFilteredKml_Click(object sender, RoutedEventArgs e)
+    {
+        if (Application.Current is App app && app.RootWindow is MainWindow mainWindow)
+        {
+            await mainWindow.ExportKmlAsync();
+        }
+    }
+
+    private async void ExportFilteredCsv_Click(object sender, RoutedEventArgs e)
+    {
+        if (Application.Current is App app && app.RootWindow is MainWindow mainWindow)
+        {
+            await mainWindow.ExportCsvAsync();
+        }
+    }
+
     private async void ClearDisplayedFavorites_Click(object sender, RoutedEventArgs e)
     {
         if (_rowActionInProgress)
