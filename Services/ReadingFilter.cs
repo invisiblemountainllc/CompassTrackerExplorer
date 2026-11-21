@@ -111,18 +111,26 @@ public sealed class ReadingFilter
     /// numeric, flag, and date criteria are already enforced by SQL, so only
     /// the exact distance, spatial test, and sonde id pattern are repeated here.
     /// </summary>
-    public bool Matches(StoredRadiosondeReading row)
+    public bool Matches(StoredRadiosondeReading row) =>
+        Matches(row.RadiosondeId, row.Lat, row.Lon);
+
+    /// <summary>
+    /// Exact test for the criteria that cannot be fully enforced in SQL. Used
+    /// both for loaded rows and for bulk updates that only need a row's
+    /// identity and position.
+    /// </summary>
+    public bool Matches(string sondeId, double? latitude, double? longitude)
     {
         if (Spatial is not null)
         {
-            if (row.Lat is not { } latitude || row.Lon is not { } longitude)
+            if (latitude is not { } lat || longitude is not { } lon)
             {
                 // An unknown position can never be inside the filter region, so a
                 // "fence out" filter keeps it.
                 return Spatial.KeepsRowsWithoutPosition;
             }
 
-            if (!Spatial.Contains(latitude, longitude))
+            if (!Spatial.Contains(lat, lon))
             {
                 return false;
             }
@@ -130,7 +138,7 @@ public sealed class ReadingFilter
 
         if (MaxDistanceKilometers is { } maxDistance)
         {
-            var distance = DistanceDisplay.DistanceKilometers(row.Lat, row.Lon, MaxDistanceReference);
+            var distance = DistanceDisplay.DistanceKilometers(latitude, longitude, MaxDistanceReference);
             if (distance is null || distance > maxDistance)
             {
                 return false;
@@ -140,7 +148,7 @@ public sealed class ReadingFilter
         if (!string.IsNullOrWhiteSpace(SondeIdPattern))
         {
             _sondePatternRegex ??= SondeIdPatternMatcher.CreateRegex(SondeIdPattern);
-            if (!_sondePatternRegex.IsMatch(row.RadiosondeId))
+            if (!_sondePatternRegex.IsMatch(sondeId))
             {
                 return false;
             }

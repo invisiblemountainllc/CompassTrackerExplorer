@@ -352,6 +352,58 @@ public sealed partial class DatabasePage : Page
         }
     }
 
+    private async void ClearFavoritesSelectedRows_Click(object sender, RoutedEventArgs e)
+    {
+        var ids = SelectedRowIds();
+        if (ids.Count == 0 || _rowActionInProgress)
+        {
+            return;
+        }
+
+        _rowActionInProgress = true;
+        try
+        {
+            var changed = await App.Database.ClearRadiosondeFavoritesByIdsAsync(ids);
+            await ReloadRowsAsync();
+            ShowStatus(InfoBarSeverity.Success, "Favorites cleared",
+                $"{changed:N0} row{(changed == 1 ? string.Empty : "s")} removed from favorites.");
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(InfoBarSeverity.Error, "Could not clear favorites", ex.Message);
+        }
+        finally
+        {
+            _rowActionInProgress = false;
+        }
+    }
+
+    private async void ClearMarkDeleteSelectedRows_Click(object sender, RoutedEventArgs e)
+    {
+        var ids = SelectedRowIds();
+        if (ids.Count == 0 || _rowActionInProgress)
+        {
+            return;
+        }
+
+        _rowActionInProgress = true;
+        try
+        {
+            var changed = await App.Database.ClearRadiosondeMarkDeleteByIdsAsync(ids);
+            await ReloadRowsAsync();
+            ShowStatus(InfoBarSeverity.Success, "MarkDelete cleared",
+                $"{changed:N0} row{(changed == 1 ? string.Empty : "s")} no longer marked for deletion.");
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(InfoBarSeverity.Error, "Could not clear MarkDelete", ex.Message);
+        }
+        finally
+        {
+            _rowActionInProgress = false;
+        }
+    }
+
     private async void DeleteSelectedRows_Click(object sender, RoutedEventArgs e)
     {
         var ids = SelectedRowIds();
@@ -545,6 +597,60 @@ public sealed partial class DatabasePage : Page
         UpdateGeofenceInfo();
         UpdateFilterSummary(null);
         await LoadAsync(null);
+    }
+
+    private async void ClearDisplayedFavorites_Click(object sender, RoutedEventArgs e)
+    {
+        if (_rowActionInProgress)
+        {
+            return;
+        }
+
+        var matching = FilterState.Current is { IsEmpty: false };
+        _rowActionInProgress = true;
+        try
+        {
+            var changed = await App.Database.ClearRadiosondeFavoritesForFilterAsync(FilterState.Current);
+            await ReloadRowsAsync();
+            ShowStatus(InfoBarSeverity.Success, "Favorites cleared",
+                $"Cleared favorites for {changed:N0} {(matching ? "matching" : "total")} " +
+                $"row{(changed == 1 ? string.Empty : "s")}.");
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(InfoBarSeverity.Error, "Could not clear favorites", ex.Message);
+        }
+        finally
+        {
+            _rowActionInProgress = false;
+        }
+    }
+
+    private async void ClearDisplayedMarkDelete_Click(object sender, RoutedEventArgs e)
+    {
+        if (_rowActionInProgress)
+        {
+            return;
+        }
+
+        var matching = FilterState.Current is { IsEmpty: false };
+        _rowActionInProgress = true;
+        try
+        {
+            var changed = await App.Database.ClearRadiosondeMarkDeleteForFilterAsync(FilterState.Current);
+            await ReloadRowsAsync();
+            ShowStatus(InfoBarSeverity.Success, "MarkDelete cleared",
+                $"Cleared MarkDelete for {changed:N0} {(matching ? "matching" : "total")} " +
+                $"row{(changed == 1 ? string.Empty : "s")}.");
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(InfoBarSeverity.Error, "Could not clear MarkDelete", ex.Message);
+        }
+        finally
+        {
+            _rowActionInProgress = false;
+        }
     }
 
     private void FilterMode_Changed(object sender, RoutedEventArgs e)
@@ -859,7 +965,7 @@ public sealed partial class DatabasePage : Page
             var truncated = rows.Count > MaxRows;
             var display = truncated ? rows.Take(MaxRows).ToList() : rows;
 
-            _displayRows = display;
+            _displayRows = DisplayRowNumbers.Assign(display);
             ApplySort();
             EmptyText.Text = filter is null
                 ? "No rows stored yet. Import a CSV first."

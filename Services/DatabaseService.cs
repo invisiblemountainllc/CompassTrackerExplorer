@@ -524,7 +524,58 @@ public sealed class DatabaseService
 
         var command = connection.CreateCommand();
         var conditions = new List<string>();
+        AddFilterConditions(command, conditions, filter);
 
+        var sql = new StringBuilder();
+        sql.AppendLine("SELECT Id, RadiosondeId, Recovery, Lat, Lon, Alt, TimeReceived,");
+        sql.AppendLine("       LosLat, LosLon, LosAlt, VelH, VelV, Type, Favorites, MarkDelete");
+        sql.AppendLine("FROM RadiosondeReadings");
+
+        if (conditions.Count > 0)
+        {
+            sql.AppendLine("WHERE " + string.Join(Environment.NewLine + "  AND ", conditions));
+        }
+
+        sql.AppendLine("ORDER BY Id DESC");
+
+        if (filter is null)
+        {
+            sql.AppendLine("LIMIT $limit");
+            command.Parameters.AddWithValue("$limit", limit);
+        }
+
+        command.CommandText = sql.ToString();
+
+        var readings = new List<StoredRadiosondeReading>();
+        await using (var reader = await command.ExecuteReaderAsync())
+        {
+            while (await reader.ReadAsync())
+            {
+                readings.Add(ReadStoredRow(reader));
+            }
+        }
+
+        if (filter is null)
+        {
+            return readings;
+        }
+
+        return readings
+            .Where(filter.Matches)
+            .Take(limit)
+            .ToList();
+    }
+
+    /// <summary>
+    /// Adds the SQL-side part of a filter to a command. The remaining exact
+    /// checks are applied by <see cref="ReadingFilter.Matches(string, double?, double?)"/>.
+    /// Shared by row queries and bulk flag updates so they select the same rows.
+    /// </summary>
+    private static void AddFilterConditions(
+        SqliteCommand command,
+        List<string> conditions,
+        ReadingFilter? filter)
+    {
         if (filter?.Spatial is { } spatial && spatial.GetPreFilterBounds() is { } bounds)
         {
             conditions.Add("Lat IS NOT NULL AND Lon IS NOT NULL");
@@ -597,45 +648,6 @@ public sealed class DatabaseService
                 "$sondePattern",
                 SondeIdPatternMatcher.ToSqlLikePattern(filter.SondeIdPattern));
         }
-
-        var sql = new StringBuilder();
-        sql.AppendLine("SELECT Id, RadiosondeId, Recovery, Lat, Lon, Alt, TimeReceived,");
-        sql.AppendLine("       LosLat, LosLon, LosAlt, VelH, VelV, Type, Favorites, MarkDelete");
-        sql.AppendLine("FROM RadiosondeReadings");
-
-        if (conditions.Count > 0)
-        {
-            sql.AppendLine("WHERE " + string.Join(Environment.NewLine + "  AND ", conditions));
-        }
-
-        sql.AppendLine("ORDER BY Id DESC");
-
-        if (filter is null)
-        {
-            sql.AppendLine("LIMIT $limit");
-            command.Parameters.AddWithValue("$limit", limit);
-        }
-
-        command.CommandText = sql.ToString();
-
-        var readings = new List<StoredRadiosondeReading>();
-        await using (var reader = await command.ExecuteReaderAsync())
-        {
-            while (await reader.ReadAsync())
-            {
-                readings.Add(ReadStoredRow(reader));
-            }
-        }
-
-        if (filter is null)
-        {
-            return readings;
-        }
-
-        return readings
-            .Where(filter.Matches)
-            .Take(limit)
-            .ToList();
     }
 
     /// <summary>
@@ -981,16 +993,81 @@ public sealed class DatabaseService
     /// rows changed. Ids are chunked to stay within SQLite's parameter limit.
     /// </summary>
     public Task<int> SetRadiosondeFavoritesAsync(IReadOnlyCollection<long> ids) =>
-        SetRadiosondeFlagAsync(ids, "Favorites");
+        SetRadiosondeFlagAsync(ids, "Favorites", true);
 
     /// <summary>
     /// Sets MarkDelete = 1 for the supplied row ids and returns the number of
     /// rows changed. Ids are chunked to stay within SQLite's parameter limit.
     /// </summary>
     public Task<int> SetRadiosondeMarkDeleteAsync(IReadOnlyCollection<long> ids) =>
-        SetRadiosondeFlagAsync(ids, "MarkDelete");
+        SetRadiosondeFlagAsync(ids, "MarkDelete", true);
 
-    private async Task<int> SetRadiosondeFlagAsync(IReadOnlyCollection<long> ids, string column)
+    /// <summary>
+    /// Sets Favorites = 0 for the supplied row ids.
+    /// </summary>
+    public Task<int> ClearRadiosondeFavoritesByIdsAsync(IReadOnlyCollection<long> ids) =>
+        SetRadiosondeFlagAsync(ids, "Favorites", false);
+
+    /// <summary>
+    /// Sets MarkDelete = 0 for the supplied row ids.
+    /// </summary>
+    public Task<int> ClearRadiosondeMarkDeleteByIdsAsync(IReadOnlyCollection<long> ids) =>
+        SetRadiosondeFlagAsync(ids, "MarkDelete", false);
+
+    /// <summary>
+    /// Clears Favorites for every row matching the filter, or for the whole
+    /// table when no filter is applied. This includes rows beyond the display
+    /// limit, so an unfiltered clear affects the entire database.
+    /// </summary>
+    public Task<int> ClearRadiosondeFavoritesForFilterAsync(ReadingFilter? filter) =>
+        ClearRadiosondeFlagForFilterAsync(filter, "Favorites");
+
+    /// <summary>
+    /// Clears MarkDelete for every row matching the filter, or for the whole
+    /// table when no filter is applied.
+    /// </summary>
+    public Task<int> ClearRadiosondeMarkDeleteForFilterAsync(ReadingFilter? filter) =>
+        ClearRadiosondeFlagForFilterAsync(filter, "MarkDelete");
+
+    private async Task<int> ClearRadiosondeFlagForFilterAsync(ReadingFilter? filter, string column)
+    {
+        var ids = new List<long>();
+
+        await using (var connection = await OpenConnectionAsync())
+        {
+            var command = connection.CreateCommand();
+            var conditions = new List<string>();
+            AddFilterConditions(command, conditions, filter);
+
+            var sql = new StringBuilder();
+            sql.AppendLine("SELECT Id, RadiosondeId, Lat, Lon FROM RadiosondeReadings");
+            if (conditions.Count > 0)
+            {
+                sql.AppendLine("WHERE " + string.Join(Environment.NewLine + "  AND ", conditions));
+            }
+
+            command.CommandText = sql.ToString();
+
+            await using var reader = await command.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                var sondeId = reader.GetString(1);
+                var lat = GetNullableDouble(reader, 2);
+                var lon = GetNullableDouble(reader, 3);
+                if (filter is null || filter.Matches(sondeId, lat, lon))
+                {
+                    ids.Add(reader.GetInt64(0));
+                }
+            }
+        }
+
+        return await SetRadiosondeFlagAsync(ids, column, false);
+    }
+
+    private async Task<int> SetRadiosondeFlagAsync(
+        IReadOnlyCollection<long> ids,
+        string column,
+        bool value)
     {
         if (ids.Count == 0)
         {
@@ -1009,14 +1086,14 @@ public sealed class DatabaseService
             chunk.Add(id);
             if (chunk.Count == chunkSize)
             {
-                changed += await SetFlagChunkAsync(connection, transaction, chunk, column);
+                changed += await SetFlagChunkAsync(connection, transaction, chunk, column, value);
                 chunk.Clear();
             }
         }
 
         if (chunk.Count > 0)
         {
-            changed += await SetFlagChunkAsync(connection, transaction, chunk, column);
+            changed += await SetFlagChunkAsync(connection, transaction, chunk, column, value);
         }
 
         transaction.Commit();
@@ -1027,7 +1104,8 @@ public sealed class DatabaseService
         SqliteConnection connection,
         SqliteTransaction transaction,
         IReadOnlyList<long> ids,
-        string column)
+        string column,
+        bool value)
     {
         var command = connection.CreateCommand();
         command.Transaction = transaction;
@@ -1046,7 +1124,8 @@ public sealed class DatabaseService
         }
 
         // Column name is a fixed literal from the calling method, never user input.
-        command.CommandText = $"UPDATE RadiosondeReadings SET {column} = 1 WHERE Id IN ({names});";
+        command.CommandText =
+            $"UPDATE RadiosondeReadings SET {column} = {(value ? 1 : 0)} WHERE Id IN ({names});";
         return await command.ExecuteNonQueryAsync();
     }
 
@@ -1138,7 +1217,15 @@ public sealed record StoredRadiosondeReading(
     double? VelV,
     string? Type,
     bool Favorites,
-    bool MarkDelete);
+    bool MarkDelete)
+{
+    /// <summary>
+    /// Display-only number derived from TimeReceived when the Database view
+    /// loads its rows. It is never written to SQLite; <see cref="Id"/> remains
+    /// the internal rowid used for selection and updates.
+    /// </summary>
+    public int DisplayId { get; init; }
+}
 
 /// <summary>
 /// Outcome of merging imported readings into the main database.

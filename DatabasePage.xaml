@@ -56,6 +56,24 @@
                     <FontIcon Glyph="&#xE74D;" />
                 </MenuFlyoutItem.Icon>
             </MenuFlyoutItem>
+            <MenuFlyoutItem
+                x:Name="ClearFavoritesMenuItem"
+                AutomationProperties.AutomationId="ClearFavoritesSelectedRows"
+                Click="ClearFavoritesSelectedRows_Click"
+                Text="Clear favorites">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon Glyph="&#xE711;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
+            <MenuFlyoutItem
+                x:Name="ClearMarkDeleteMenuItem"
+                AutomationProperties.AutomationId="ClearMarkDeleteSelectedRows"
+                Click="ClearMarkDeleteSelectedRows_Click"
+                Text="Clear MarkDelete">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon Glyph="&#xE711;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
             <MenuFlyoutSeparator />
             <MenuFlyoutItem
                 x:Name="DeleteMenuItem"
@@ -451,6 +469,20 @@
                         Orientation="Horizontal"
                         Spacing="8">
                         <Button
+                            x:Name="ClearDisplayedFavoritesButton"
+                            AutomationProperties.AutomationId="ClearDisplayedFavorites"
+                            AutomationProperties.Name="Clear displayed favorites"
+                            Click="ClearDisplayedFavorites_Click"
+                            Content="Clear displayed favorites" />
+
+                        <Button
+                            x:Name="ClearDisplayedMarkDeleteButton"
+                            AutomationProperties.AutomationId="ClearDisplayedMarkDelete"
+                            AutomationProperties.Name="Clear displayed MarkDelete"
+                            Click="ClearDisplayedMarkDelete_Click"
+                            Content="Clear displayed MarkDelete" />
+
+                        <Button
                             x:Name="ClearFilterButton"
                             AutomationProperties.AutomationId="ClearFilterButton"
                             AutomationProperties.Name="Clear all filters"
@@ -674,7 +706,7 @@
                                 <TextBlock
                                     Grid.Column="0"
                                     Style="{StaticResource CaptionTextBlockStyle}"
-                                    Text="{x:Bind Id, Mode=OneTime}" />
+                                    Text="{x:Bind DisplayId, Mode=OneTime}" />
                                 <TextBlock
                                     Grid.Column="1"
                                     Text="{x:Bind RadiosondeId, Mode=OneTime}"

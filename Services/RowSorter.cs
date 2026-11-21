@@ -5,6 +5,7 @@ namespace CompassTrackerExplorer.Services;
 /// </summary>
 public enum DatabaseSortColumn
 {
+    /// <summary>The display ID derived from TimeReceived, not the SQLite rowid.</summary>
     Id,
     Sonde,
     Received,
@@ -160,7 +161,7 @@ public sealed class RowSorter
         GeoPoint? reference) =>
         column switch
         {
-            DatabaseSortColumn.Id => row.Id,
+            DatabaseSortColumn.Id => row.DisplayId,
             DatabaseSortColumn.Sonde => row.RadiosondeId,
             DatabaseSortColumn.Received => row.TimeReceived,
             DatabaseSortColumn.Latitude => Finite(row.Lat),
