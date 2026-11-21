@@ -466,50 +466,98 @@
 
                     <StackPanel
                         Grid.Column="1"
-                        Orientation="Horizontal"
+                        HorizontalAlignment="Right"
+                        Orientation="Vertical"
                         Spacing="8">
-                        <Button
-                            x:Name="ExportFilteredKmlButton"
-                            AutomationProperties.AutomationId="ExportFilteredKml"
-                            AutomationProperties.Name="Export filtered KML"
-                            Click="ExportFilteredKml_Click"
-                            Content="Export filtered KML" />
+                        <StackPanel
+                            HorizontalAlignment="Right"
+                            Orientation="Horizontal"
+                            Spacing="8">
+                            <ToggleSwitch
+                                x:Name="AutoColorKmlToggle"
+                                AutomationProperties.AutomationId="AutoColorKml"
+                                AutomationProperties.Name="Auto color KML"
+                                Header="Auto color KML"
+                                OffContent="off"
+                                OnContent="on"
+                                Toggled="AutoColorKmlToggle_Toggled" />
 
-                        <Button
-                            x:Name="ExportFilteredCsvButton"
-                            AutomationProperties.AutomationId="ExportFilteredCsv"
-                            AutomationProperties.Name="Export filtered CSV"
-                            Click="ExportFilteredCsv_Click"
-                            Content="Export filtered CSV" />
+                            <ComboBox
+                                x:Name="KmlColorFieldCombo"
+                                Width="124"
+                                AutomationProperties.AutomationId="KmlColorField"
+                                AutomationProperties.Name="KML color field"
+                                Header="KML color field"
+                                SelectedIndex="0"
+                                SelectionChanged="KmlColorFieldCombo_SelectionChanged">
+                                <x:String>Received</x:String>
+                                <x:String>Distance</x:String>
+                                <x:String>Alt</x:String>
+                                <x:String>AGL</x:String>
+                            </ComboBox>
 
-                        <Button
-                            x:Name="ClearDisplayedFavoritesButton"
-                            AutomationProperties.AutomationId="ClearDisplayedFavorites"
-                            AutomationProperties.Name="Clear displayed favorites"
-                            Click="ClearDisplayedFavorites_Click"
-                            Content="Clear displayed favorites" />
+                            <ComboBox
+                                x:Name="KmlColorBinsCombo"
+                                Width="88"
+                                AutomationProperties.AutomationId="KmlColorBinCount"
+                                AutomationProperties.Name="No. color bins"
+                                Header="No. color bins"
+                                SelectedIndex="1"
+                                SelectionChanged="KmlColorBinsCombo_SelectionChanged">
+                                <x:String>2</x:String>
+                                <x:String>3</x:String>
+                                <x:String>4</x:String>
+                                <x:String>5</x:String>
+                            </ComboBox>
+                        </StackPanel>
 
-                        <Button
-                            x:Name="ClearDisplayedMarkDeleteButton"
-                            AutomationProperties.AutomationId="ClearDisplayedMarkDelete"
-                            AutomationProperties.Name="Clear displayed MarkDelete"
-                            Click="ClearDisplayedMarkDelete_Click"
-                            Content="Clear displayed MarkDelete" />
+                        <StackPanel
+                            HorizontalAlignment="Right"
+                            Orientation="Horizontal"
+                            Spacing="8">
+                            <Button
+                                x:Name="ExportFilteredKmlButton"
+                                AutomationProperties.AutomationId="ExportFilteredKml"
+                                AutomationProperties.Name="Export filtered KML"
+                                Click="ExportFilteredKml_Click"
+                                Content="Export filtered KML" />
 
-                        <Button
-                            x:Name="ClearFilterButton"
-                            AutomationProperties.AutomationId="ClearFilterButton"
-                            AutomationProperties.Name="Clear all filters"
-                            Click="ClearFilter_Click"
-                            Content="Clear filter" />
+                            <Button
+                                x:Name="ExportFilteredCsvButton"
+                                AutomationProperties.AutomationId="ExportFilteredCsv"
+                                AutomationProperties.Name="Export filtered CSV"
+                                Click="ExportFilteredCsv_Click"
+                                Content="Export filtered CSV" />
 
-                        <Button
-                            x:Name="ApplyFilterButton"
-                            AutomationProperties.AutomationId="ApplyFilterButton"
-                            AutomationProperties.Name="Apply filters"
-                            Click="ApplyFilter_Click"
-                            Content="Apply"
-                            Style="{StaticResource AccentButtonStyle}" />
+                            <Button
+                                x:Name="ClearDisplayedFavoritesButton"
+                                AutomationProperties.AutomationId="ClearDisplayedFavorites"
+                                AutomationProperties.Name="Clear displayed favorites"
+                                Click="ClearDisplayedFavorites_Click"
+                                Content="Clear displayed favorites" />
+
+                            <Button
+                                x:Name="ClearDisplayedMarkDeleteButton"
+                                AutomationProperties.AutomationId="ClearDisplayedMarkDelete"
+                                AutomationProperties.Name="Clear displayed MarkDelete"
+                                Click="ClearDisplayedMarkDelete_Click"
+                                Content="Clear displayed MarkDelete" />
+
+                            <Button
+                                x:Name="ClearFilterButton"
+                                AutomationProperties.AutomationId="ClearFilterButton"
+                                AutomationProperties.Name="Clear all filters"
+                                Click="ClearFilter_Click"
+                                Content="Clear filter" />
+
+                            <Button
+                                x:Name="ApplyFilterButton"
+                                AutomationProperties.AutomationId="ApplyFilterButton"
+                                AutomationProperties.Name="Apply filters"
+                                Click="ApplyFilter_Click"
+                                Content="Apply"
+                                Style="{StaticResource AccentButtonStyle}" />
+                        </StackPanel>
                     </StackPanel>
                 </Grid>
             </StackPanel>

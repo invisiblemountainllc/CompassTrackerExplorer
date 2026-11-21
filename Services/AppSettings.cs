@@ -18,6 +18,9 @@ public static class AppSettings
     private const string MarkerColorKey = "MarkerColor";
     private const string KmlShowGeofenceKey = "KmlShowGeofence";
     private const string KmlShowReferenceCircleKey = "KmlShowReferenceCircle";
+    private const string KmlAutoColorKey = "KmlAutoColor";
+    private const string KmlColorFieldKey = "KmlColorField";
+    private const string KmlColorBinCountKey = "KmlColorBinCount";
     private const string ReferenceLatitudeKey = "ReferenceLatitude";
     private const string ReferenceLongitudeKey = "ReferenceLongitude";
     private const string ReferenceAltitudeKey = "ReferenceAltitudeFeet";
@@ -33,6 +36,9 @@ public static class AppSettings
     private const string SondeHubToKey = "SondeHubTo";
 
     public const string DefaultMarkerColor = "#E81123";
+    public const int MinKmlColorBinCount = 2;
+    public const int MaxKmlColorBinCount = 5;
+    public const int DefaultKmlColorBinCount = 3;
 
     public static DistanceUnit Units
     {
@@ -71,6 +77,47 @@ public static class AppSettings
     {
         get => ApplicationData.Current.LocalSettings.Values[KmlShowReferenceCircleKey] as bool? ?? false;
         set => ApplicationData.Current.LocalSettings.Values[KmlShowReferenceCircleKey] = value;
+    }
+
+    /// <summary>
+    /// When true, KML exports use multiple marker styles and assign each
+    /// placemark to a color bin derived from the displayed database rows.
+    /// </summary>
+    public static bool KmlAutoColor
+    {
+        get => ApplicationData.Current.LocalSettings.Values[KmlAutoColorKey] as bool? ?? false;
+        set => ApplicationData.Current.LocalSettings.Values[KmlAutoColorKey] = value;
+    }
+
+    /// <summary>
+    /// Column whose displayed values determine the KML color bins.
+    /// </summary>
+    public static KmlColorField KmlColorField
+    {
+        get
+        {
+            var value = ApplicationData.Current.LocalSettings.Values[KmlColorFieldKey] as string;
+            return Enum.TryParse<KmlColorField>(value, out var parsedField)
+                ? parsedField
+                : KmlColorField.Received;
+        }
+        set => ApplicationData.Current.LocalSettings.Values[KmlColorFieldKey] = value.ToString();
+    }
+
+    /// <summary>
+    /// Number of marker color styles written to a KML document.
+    /// </summary>
+    public static int KmlColorBinCount
+    {
+        get
+        {
+            var value = ApplicationData.Current.LocalSettings.Values[KmlColorBinCountKey] as int?;
+            return value is { } count
+                ? Math.Clamp(count, MinKmlColorBinCount, MaxKmlColorBinCount)
+                : DefaultKmlColorBinCount;
+        }
+        set => ApplicationData.Current.LocalSettings.Values[KmlColorBinCountKey] =
+            Math.Clamp(value, MinKmlColorBinCount, MaxKmlColorBinCount);
     }
 
     /// <summary>

@@ -31,6 +31,11 @@ public sealed partial class DatabasePage : Page
         UpdateUnitLabels();
         UpdateSortHeaders();
 
+        AutoColorKmlToggle.IsOn = AppSettings.KmlAutoColor;
+        KmlColorFieldCombo.SelectedIndex = (int)AppSettings.KmlColorField;
+        KmlColorBinsCombo.SelectedIndex =
+            AppSettings.KmlColorBinCount - AppSettings.MinKmlColorBinCount;
+
         AlternateLatitudeBox.Value = AppSettings.AlternateReferenceLatitude ?? double.NaN;
         AlternateLongitudeBox.Value = AppSettings.AlternateReferenceLongitude ?? double.NaN;
         UseAlternateReferenceToggle.IsOn = AppSettings.UseAlternateReference;
@@ -603,7 +608,32 @@ public sealed partial class DatabasePage : Page
     {
         if (Application.Current is App app && app.RootWindow is MainWindow mainWindow)
         {
-            await mainWindow.ExportKmlAsync();
+            await mainWindow.ExportKmlAsync(_displayRows);
+        }
+    }
+
+    private void AutoColorKmlToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_initialized)
+        {
+            AppSettings.KmlAutoColor = AutoColorKmlToggle.IsOn;
+        }
+    }
+
+    private void KmlColorFieldCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_initialized && KmlColorFieldCombo.SelectedIndex >= 0)
+        {
+            AppSettings.KmlColorField = (KmlColorField)KmlColorFieldCombo.SelectedIndex;
+        }
+    }
+
+    private void KmlColorBinsCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_initialized && KmlColorBinsCombo.SelectedIndex >= 0)
+        {
+            AppSettings.KmlColorBinCount =
+                KmlColorBinsCombo.SelectedIndex + AppSettings.MinKmlColorBinCount;
         }
     }
 

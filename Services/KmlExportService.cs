@@ -21,11 +21,24 @@ public sealed record KmlExportResult(
 public sealed record ReferenceCircle(double Latitude, double Longitude, double RadiusMeters);
 
 /// <summary>
+/// Marker color binning requested for a KML export.
+/// </summary>
+public sealed record KmlColorOptions(
+    bool AutoColor,
+    KmlColorField Field = KmlColorField.Received,
+    int BinCount = AppSettings.DefaultKmlColorBinCount);
+
+/// <summary>
 /// Builds KML for Google Earth Web from stored radiosonde rows.
 /// </summary>
 public static class KmlExportService
 {
     private const string MarkerIconUrl = "https://maps.google.com/mapfiles/kml/shapes/placemark_circle.png";
+
+    private sealed record KmlColorPalette(
+        KmlColorField Field,
+        IReadOnlyList<string> Colors,
+        IReadOnlyList<double> UpperBounds);
 
     public static KmlExportResult CreateKml(
         IReadOnlyList<StoredRadiosondeReading> rows,
@@ -34,10 +47,13 @@ public static class KmlExportService
         bool includeGeofence = true,
         bool includeReferenceCircle = false,
         ReferenceCircle? referenceCircle = null,
-        DistanceUnit units = DistanceUnit.Kilometers)
+        DistanceUnit units = DistanceUnit.Kilometers,
+        KmlColorOptions? colorOptions = null,
+        IReadOnlyList<StoredRadiosondeReading>? colorSourceRows = null)
     {
         var exported = 0;
         var skipped = 0;
+        var palette = BuildColorPalette(colorOptions, colorSourceRows ?? rows, markerColorHex);
 
         var geofence = spatial as GeofenceFilter;
         var drawGeofence = includeGeofence && geofence is { Vertices.Count: >= 3 };
@@ -53,15 +69,7 @@ public static class KmlExportService
         builder.AppendLine("<kml xmlns=\"http://www.opengis.net/kml/2.2\">");
         builder.AppendLine("  <Document>");
         builder.AppendLine("    <name>CompassTrackerExplorer radiosonde landings</name>");
-        builder.AppendLine("    <Style id=\"sondeMarker\">");
-        builder.AppendLine("      <IconStyle>");
-        builder.AppendLine($"        <color>{ToKmlColor(markerColorHex)}</color>");
-        builder.AppendLine("        <scale>0.6</scale>");
-        builder.AppendLine($"        <Icon><href>{MarkerIconUrl}</href></Icon>");
-        builder.AppendLine("        <hotSpot x=\"0.5\" y=\"0.5\" xunits=\"fraction\" yunits=\"fraction\" />");
-        builder.AppendLine("      </IconStyle>");
-        builder.AppendLine("      <LabelStyle><scale>0</scale></LabelStyle>");
-        builder.AppendLine("    </Style>");
+        AppendMarkerStyles(builder, markerColorHex, palette);
 
         if (drawGeofence)
         {
@@ -102,9 +110,12 @@ public static class KmlExportService
                 ? $"{row.RadiosondeId} — {received.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)} UTC"
                 : row.RadiosondeId;
 
+            var styleId = palette is null
+                ? "sondeMarker"
+                : $"sondeMarker{ColorBinIndex(palette, row)}";
             builder.AppendLine("      <Placemark>");
             builder.AppendLine($"        <name>{Escape(name)}</name>");
-            builder.AppendLine("        <styleUrl>#sondeMarker</styleUrl>");
+            builder.AppendLine($"        <styleUrl>#{styleId}</styleUrl>");
 
             builder.AppendLine("        <ExtendedData>");
             AppendData(builder, "RadiosondeID", row.RadiosondeId);
@@ -245,6 +256,227 @@ public static class KmlExportService
         !double.IsInfinity(circle.Latitude) &&
         !double.IsInfinity(circle.Longitude) &&
         !double.IsInfinity(circle.RadiusMeters);
+
+    private static KmlColorPalette? BuildColorPalette(
+        KmlColorOptions? options,
+        IReadOnlyList<StoredRadiosondeReading> sourceRows,
+        string markerColorHex)
+    {
+        if (options is not { AutoColor: true })
+        {
+            return null;
+        }
+
+        var binCount = Math.Clamp(
+            options.BinCount,
+            AppSettings.MinKmlColorBinCount,
+            AppSettings.MaxKmlColorBinCount);
+
+        var values = sourceRows
+            .Select(row => ColorValue(row, options.Field))
+            .Where(value => value.HasValue)
+            .Select(value => value!.Value)
+            .ToList();
+
+        var upperBounds = new List<double>();
+        if (values.Count > 0)
+        {
+            var min = values.Min();
+            var span = values.Max() - min;
+            if (span > 0)
+            {
+                for (var i = 1; i < binCount; i++)
+                {
+                    upperBounds.Add(min + span * i / binCount);
+                }
+            }
+        }
+
+        var colors = new List<string>(binCount);
+        for (var i = 0; i < binCount; i++)
+        {
+            // The first style is the exact base color from Settings. Later
+            // styles are evenly spaced hue shifts of that color.
+            colors.Add(i == 0 ? markerColorHex : ShiftHue(markerColorHex, i * 360.0 / binCount));
+        }
+
+        return new KmlColorPalette(options.Field, colors, upperBounds);
+    }
+
+    private static int ColorBinIndex(KmlColorPalette palette, StoredRadiosondeReading row)
+    {
+        var value = ColorValue(row, palette.Field);
+        if (value is null)
+        {
+            return 0;
+        }
+
+        for (var i = 0; i < palette.UpperBounds.Count; i++)
+        {
+            if (value.Value < palette.UpperBounds[i])
+            {
+                return i;
+            }
+        }
+
+        return palette.Colors.Count - 1;
+    }
+
+    private static double? ColorValue(StoredRadiosondeReading row, KmlColorField field)
+    {
+        var value = field switch
+        {
+            // Negating the timestamp makes the newest row the lowest value, so
+            // it receives bin zero (the base color).
+            KmlColorField.Received => row.TimeReceived is { } received
+                ? -received.ToUnixTimeMilliseconds()
+                : null,
+            KmlColorField.Distance => DistanceDisplay.DistanceKilometers(
+                row.Lat, row.Lon, AppSettings.ActiveReferencePosition),
+            KmlColorField.Alt => row.Alt,
+            KmlColorField.Agl => ReadingFilter.GetAgl(row.LosAlt, row.Alt),
+            _ => null
+        };
+
+        return value is { } number && double.IsFinite(number) ? number : null;
+    }
+
+    private static void AppendMarkerStyles(
+        StringBuilder builder,
+        string markerColorHex,
+        KmlColorPalette? palette)
+    {
+        if (palette is null)
+        {
+            AppendMarkerStyle(builder, "sondeMarker", markerColorHex);
+            return;
+        }
+
+        for (var i = 0; i < palette.Colors.Count; i++)
+        {
+            AppendMarkerStyle(builder, $"sondeMarker{i}", palette.Colors[i]);
+        }
+    }
+
+    private static void AppendMarkerStyle(StringBuilder builder, string styleId, string colorHex)
+    {
+        builder.AppendLine($"    <Style id=\"{styleId}\">");
+        builder.AppendLine("      <IconStyle>");
+        builder.AppendLine($"        <color>{ToKmlColor(colorHex)}</color>");
+        builder.AppendLine("        <scale>0.6</scale>");
+        builder.AppendLine($"        <Icon><href>{MarkerIconUrl}</href></Icon>");
+        builder.AppendLine("        <hotSpot x=\"0.5\" y=\"0.5\" xunits=\"fraction\" yunits=\"fraction\" />");
+        builder.AppendLine("      </IconStyle>");
+        builder.AppendLine("      <LabelStyle><scale>0</scale></LabelStyle>");
+        builder.AppendLine("    </Style>");
+    }
+
+    private static string ShiftHue(string hexRgb, double degrees)
+    {
+        var (red, green, blue) = ParseHexColor(hexRgb);
+        var (hue, saturation, value) = RgbToHsv(red, green, blue);
+
+        // A nearly gray or dark base color has no visible hue to rotate, so
+        // keep enough saturation and brightness for the bins to be distinct.
+        saturation = Math.Max(saturation, 0.5);
+        value = Math.Max(value, 0.5);
+
+        var (r, g, b) = HsvToRgb(hue + degrees, saturation, value);
+        return $"#{r:X2}{g:X2}{b:X2}";
+    }
+
+    private static (int Red, int Green, int Blue) ParseHexColor(string hexRgb)
+    {
+        var hex = (hexRgb ?? string.Empty).TrimStart('#');
+        if (hex.Length != 6 ||
+            !int.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _))
+        {
+            hex = AppSettings.DefaultMarkerColor.TrimStart('#');
+        }
+
+        return (
+            int.Parse(hex[..2], NumberStyles.HexNumber, CultureInfo.InvariantCulture),
+            int.Parse(hex.Substring(2, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture),
+            int.Parse(hex.Substring(4, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
+    }
+
+    private static (double Hue, double Saturation, double Value) RgbToHsv(int red, int green, int blue)
+    {
+        double r = red / 255.0;
+        double g = green / 255.0;
+        double b = blue / 255.0;
+        var max = Math.Max(r, Math.Max(g, b));
+        var min = Math.Min(r, Math.Min(g, b));
+        var delta = max - min;
+
+        double hue = 0;
+        if (delta > 0)
+        {
+            if (max == r)
+            {
+                hue = 60 * (((g - b) / delta) % 6);
+            }
+            else if (max == g)
+            {
+                hue = 60 * ((b - r) / delta + 2);
+            }
+            else
+            {
+                hue = 60 * ((r - g) / delta + 4);
+            }
+
+            if (hue < 0)
+            {
+                hue += 360;
+            }
+        }
+
+        return (hue, max == 0 ? 0 : delta / max, max);
+    }
+
+    private static (int Red, int Green, int Blue) HsvToRgb(double hue, double saturation, double value)
+    {
+        hue = ((hue % 360) + 360) % 360;
+        var chroma = value * saturation;
+        var x = chroma * (1 - Math.Abs((hue / 60) % 2 - 1));
+        var m = value - chroma;
+
+        double r = 0;
+        double g = 0;
+        double b = 0;
+        switch ((int)Math.Floor(hue / 60))
+        {
+            case 0:
+                r = chroma;
+                g = x;
+                break;
+            case 1:
+                r = x;
+                g = chroma;
+                break;
+            case 2:
+                g = chroma;
+                b = x;
+                break;
+            case 3:
+                g = x;
+                b = chroma;
+                break;
+            case 4:
+                r = x;
+                b = chroma;
+                break;
+            default:
+                r = chroma;
+                b = x;
+                break;
+        }
+
+        return (ToByte(r + m), ToByte(g + m), ToByte(b + m));
+    }
+
+    private static int ToByte(double value) =>
+        (int)Math.Round(Math.Clamp(value, 0, 1) * 255);
 
     /// <summary>
     /// Builds a KML document containing only one geofence polygon so the user

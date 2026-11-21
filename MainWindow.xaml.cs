@@ -123,7 +123,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    internal async Task ExportKmlAsync()
+    internal async Task ExportKmlAsync(IReadOnlyList<StoredRadiosondeReading>? colorSourceRows = null)
     {
         if (_exportInProgress)
         {
@@ -132,6 +132,10 @@ public sealed partial class MainWindow : Window
 
         _exportInProgress = true;
         var filter = FilterState.Current;
+        var colorOptions = new KmlColorOptions(
+            AppSettings.KmlAutoColor,
+            AppSettings.KmlColorField,
+            AppSettings.KmlColorBinCount);
 
         try
         {
@@ -179,7 +183,9 @@ public sealed partial class MainWindow : Window
                 AppSettings.KmlShowGeofence,
                 AppSettings.KmlShowReferenceCircle,
                 referenceCircle,
-                AppSettings.Units);
+                AppSettings.Units,
+                colorOptions,
+                colorSourceRows);
             await File.WriteAllTextAsync(file.Path, result.Kml, new UTF8Encoding(false));
 
             var message = new StringBuilder();
@@ -205,6 +211,14 @@ public sealed partial class MainWindow : Window
             {
                 message.AppendLine();
                 message.Append($"Skipped {result.SkippedRows:N0} row{(result.SkippedRows == 1 ? string.Empty : "s")} without predicted landing coordinates.");
+            }
+            if (colorOptions.AutoColor)
+            {
+                var extreme = colorOptions.Field == KmlColorField.Received ? "newest" : "lowest";
+                message.AppendLine();
+                message.Append($"Marker colors are binned by {DescribeKmlColorField(colorOptions.Field)} " +
+                    $"into {Math.Clamp(colorOptions.BinCount, AppSettings.MinKmlColorBinCount, AppSettings.MaxKmlColorBinCount)} " +
+                    $"styles; the {extreme} values use the base color.");
             }
 
             message.AppendLine();
@@ -292,6 +306,16 @@ public sealed partial class MainWindow : Window
             _exportInProgress = false;
         }
     }
+
+    private static string DescribeKmlColorField(KmlColorField field) =>
+        field switch
+        {
+            KmlColorField.Received => "Received",
+            KmlColorField.Distance => "Distance",
+            KmlColorField.Alt => "Alt",
+            KmlColorField.Agl => "AGL",
+            _ => field.ToString()
+        };
 
     private async Task<bool> ConfirmExportAllAsync(int rowCount)
     {
