@@ -75,6 +75,9 @@ public sealed partial class MainWindow : Window
                 case "earth":
                     await OpenGoogleEarthAsync();
                     break;
+                case "sondehub":
+                    await OpenSondeHubAsync();
+                    break;
             }
         }
         catch (Exception ex)
@@ -351,6 +354,23 @@ public sealed partial class MainWindow : Window
         catch (Exception ex)
         {
             await ShowMessageAsync("Could not open Google Earth Web", ex.Message);
+        }
+    }
+
+    private async Task OpenSondeHubAsync()
+    {
+        try
+        {
+            if (!await Windows.System.Launcher.LaunchUriAsync(new Uri("https://www.sondehub.org")))
+            {
+                await ShowMessageAsync(
+                    "Could not open SondeHub.org",
+                    "Open this address in your browser: https://www.sondehub.org");
+            }
+        }
+        catch (Exception ex)
+        {
+            await ShowMessageAsync("Could not open SondeHub.org", ex.Message);
         }
     }
 

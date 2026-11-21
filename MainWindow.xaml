@@ -89,6 +89,16 @@
                         <FontIcon Glyph="&#xE774;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
+
+                <NavigationViewItem
+                    AutomationProperties.AutomationId="NavSondeHub"
+                    Content="Open SondeHub.org"
+                    SelectsOnInvoked="False"
+                    Tag="sondehub">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE774;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
             </NavigationView.MenuItems>
 
             <!--
