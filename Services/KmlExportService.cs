@@ -54,6 +54,7 @@ public static class KmlExportService
         var exported = 0;
         var skipped = 0;
         var palette = BuildColorPalette(colorOptions, colorSourceRows ?? rows, markerColorHex);
+        var altitudeSuffix = units == DistanceUnit.Miles ? "Ft" : "M";
 
         var geofence = spatial as GeofenceFilter;
         var drawGeofence = includeGeofence && geofence is { Vertices.Count: >= 3 };
@@ -130,10 +131,10 @@ public static class KmlExportService
 
             AppendData(builder, "PredictedLat", FormatNumber(row.Lat));
             AppendData(builder, "PredictedLon", FormatNumber(row.Lon));
-            AppendData(builder, "PredictedAlt", FormatNumber(row.Alt));
+            AppendData(builder, $"PredictedAlt{altitudeSuffix}", FormatAltitude(row.Alt, units));
             AppendData(builder, "LosLat", FormatNumber(row.LosLat));
             AppendData(builder, "LosLon", FormatNumber(row.LosLon));
-            AppendData(builder, "LosAlt", FormatNumber(row.LosAlt));
+            AppendData(builder, $"LosAlt{altitudeSuffix}", FormatAltitude(row.LosAlt, units));
             AppendData(builder, "VelH", FormatNumber(row.VelH));
             AppendData(builder, "VelV", FormatNumber(row.VelV));
             AppendData(builder, "Type", row.Type);
@@ -142,9 +143,19 @@ public static class KmlExportService
             if (row.Lat is { } lat && row.Lon is { } lon &&
                 row.LosLat is { } losLat && row.LosLon is { } losLon)
             {
-                AppendData(builder, "PredictedToLosKm",
-                    GeoMath.DistanceKilometers(lat, lon, losLat, losLon)
-                        .ToString("0.###", CultureInfo.InvariantCulture));
+                // ExtendedData is consumed outside the app, so the field name
+                // must state its unit and the value must use feet/meters rather
+                // than the miles/kilometers shown elsewhere in the UI.
+                var losDistanceMeters = GeoMath.DistanceKilometers(lat, lon, losLat, losLon) * 1000.0;
+                var losDistanceValue = units == DistanceUnit.Miles
+                    ? losDistanceMeters / 0.3048
+                    : losDistanceMeters;
+                var losDistanceName = units == DistanceUnit.Miles
+                    ? "PredictedToLosFt"
+                    : "PredictedToLosM";
+
+                AppendData(builder, losDistanceName,
+                    losDistanceValue.ToString("0.###", CultureInfo.InvariantCulture));
             }
 
             builder.AppendLine("        </ExtendedData>");
@@ -607,6 +618,15 @@ public static class KmlExportService
 
     private static string FormatNumber(double? value) =>
         value?.ToString("R", CultureInfo.InvariantCulture) ?? string.Empty;
+
+    /// <summary>
+    /// Altitudes are stored in feet; write them in the unit named by the
+    /// ExtendedData field. Imperial values are intentionally left unchanged.
+    /// </summary>
+    private static string FormatAltitude(double? feet, DistanceUnit units) =>
+        FormatNumber(feet is { } value && units == DistanceUnit.Kilometers
+            ? value * 0.3048
+            : feet);
 
     private static string FormatBoolean(bool? value) =>
         value is null ? string.Empty : value.Value ? "true" : "false";
