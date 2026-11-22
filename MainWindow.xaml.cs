@@ -72,6 +72,9 @@ public sealed partial class MainWindow : Window
                 case "dbutilities":
                     NavigateTo(typeof(DbUtilitiesPage));
                     break;
+                case "about":
+                    NavigateTo(typeof(AboutPage));
+                    break;
                 case "earth":
                     await OpenGoogleEarthAsync();
                     break;
@@ -115,8 +118,19 @@ public sealed partial class MainWindow : Window
             : e.SourcePageType == typeof(GeofencesPage) ? "geofences"
             : e.SourcePageType == typeof(ManageDatabasesPage) ? "managedatabases"
             : e.SourcePageType == typeof(DbUtilitiesPage) ? "dbutilities"
+            : e.SourcePageType == typeof(AboutPage) ? "about"
             : "import";
+
         foreach (var item in Nav.MenuItems)
+        {
+            if (item is NavigationViewItem navItem && navItem.Tag as string == tag)
+            {
+                Nav.SelectedItem = navItem;
+                return;
+            }
+        }
+
+        foreach (var item in Nav.FooterMenuItems)
         {
             if (item is NavigationViewItem navItem && navItem.Tag as string == tag)
             {
