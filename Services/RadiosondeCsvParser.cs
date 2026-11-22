@@ -62,6 +62,8 @@ public static class RadiosondeCsvParser
         var velHIndex = FindColumn(header, "velh");
         var velVIndex = FindColumn(header, "velv");
         var typeIndex = FindColumn(header, "type");
+        var recoveredByIndex = FindColumn(header, "recoveredby");
+        var notesIndex = FindColumn(header, "notes", "description");
         var favoritesIndex = FindColumn(header, "favorites");
         var markDeleteIndex = FindColumn(header, "markdelete");
 
@@ -99,6 +101,8 @@ public static class RadiosondeCsvParser
                     ParseNullableDouble(Get(row, velHIndex), "Vel_H"),
                     ParseNullableDouble(Get(row, velVIndex), "Vel_V"),
                     NullIfEmpty(Get(row, typeIndex)),
+                    NullIfEmpty(Get(row, recoveredByIndex)),
+                    NullIfEmpty(Get(row, notesIndex)),
                     ParseBoolean(Get(row, favoritesIndex)),
                     ParseBoolean(Get(row, markDeleteIndex))));
             }

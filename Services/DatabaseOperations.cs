@@ -32,8 +32,9 @@ public static class DatabaseOperations
 
     /// <summary>
     /// Reduces freshly imported readings to one per sonde id, keeping the row
-    /// with the latest received time. Rows without a received time rank below
-    /// any timestamp; ties keep the first row in the supplied order.
+    /// with the latest received time. If times are identical, Recovery=true wins.
+    /// Rows without a received time rank below any timestamp; ties keep the
+    /// first row in the supplied order.
     /// </summary>
     public static IReadOnlyList<RadiosondeReading> DedupeIncomingBySondeId(
         IReadOnlyList<RadiosondeReading> readings)
@@ -45,7 +46,7 @@ public static class DatabaseOperations
         {
             var row = readings[index];
             if (!best.TryGetValue(row.RadiosondeId, out var current) ||
-                IsNewer(row.TimeReceived, index, current.Row.TimeReceived, current.Index))
+                IsNewer(row.TimeReceived, row.Recovery, index, current.Row.TimeReceived, current.Row.Recovery, current.Index))
             {
                 best[row.RadiosondeId] = (index, row);
             }
@@ -131,6 +132,8 @@ public static class DatabaseOperations
             row.VelH,
             row.VelV,
             row.Type,
+            row.RecoveredBy,
+            row.Notes,
             row.Favorites,
             row.MarkDelete);
 
@@ -146,16 +149,28 @@ public static class DatabaseOperations
 
     private static bool IsNewer(
         DateTimeOffset? candidateTime,
+        bool? candidateRecovery,
         int candidateIndex,
         DateTimeOffset? currentTime,
+        bool? currentRecovery,
         int currentIndex)
     {
-        var candidate = candidateTime ?? DateTimeOffset.MinValue;
-        var current = currentTime ?? DateTimeOffset.MinValue;
+        var candidateTicks = candidateTime?.UtcTicks ?? long.MinValue;
+        var currentTicks = currentTime?.UtcTicks ?? long.MinValue;
 
-        return candidate != current
-            ? candidate > current
-            : candidateIndex < currentIndex;
+        if (candidateTicks != currentTicks)
+        {
+            return candidateTicks > currentTicks;
+        }
+
+        var candidateIsRecovered = candidateRecovery == true;
+        var currentIsRecovered = currentRecovery == true;
+        if (candidateIsRecovered != currentIsRecovered)
+        {
+            return candidateIsRecovered;
+        }
+
+        return candidateIndex < currentIndex;
     }
 }
 

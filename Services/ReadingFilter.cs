@@ -175,6 +175,36 @@ public sealed class ReadingFilter
         MaxDistanceReference = MaxDistanceReference
     };
 
+    public ReadingFilter WithFavoritesOnly(bool value) => new()
+    {
+        Spatial = Spatial,
+        MaxAglFeet = MaxAglFeet,
+        MaxAltFeet = MaxAltFeet,
+        StartDate = StartDate,
+        EndDate = EndDate,
+        SondeIdPattern = SondeIdPattern,
+        ExcludeRecovered = ExcludeRecovered,
+        FavoritesOnly = value,
+        MarkDeleteOnly = MarkDeleteOnly,
+        MaxDistanceKilometers = MaxDistanceKilometers,
+        MaxDistanceReference = MaxDistanceReference
+    };
+
+    public ReadingFilter WithMarkDeleteOnly(bool value) => new()
+    {
+        Spatial = Spatial,
+        MaxAglFeet = MaxAglFeet,
+        MaxAltFeet = MaxAltFeet,
+        StartDate = StartDate,
+        EndDate = EndDate,
+        SondeIdPattern = SondeIdPattern,
+        ExcludeRecovered = ExcludeRecovered,
+        FavoritesOnly = FavoritesOnly,
+        MarkDeleteOnly = value,
+        MaxDistanceKilometers = MaxDistanceKilometers,
+        MaxDistanceReference = MaxDistanceReference
+    };
+
     /// <summary>
     /// Human-readable summary used in status text and export messages.
     /// </summary>

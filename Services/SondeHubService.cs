@@ -188,9 +188,13 @@ public sealed class SondeHubService
 
         var entry = last.Value;
 
+        var recovered = GetRecovered(sonde);
+        var recoveredBy = recovered == true ? GetRecoveryString(sonde, "recovered_by") : null;
+        var notes = recovered == true ? GetRecoveryString(sonde, "description") : null;
+
         return new RadiosondeReading(
             id,
-            GetBool(sonde, "recovery"),
+            recovered,
             lat,
             lon,
             ToFeet(GetDouble(landing, "alt")),
@@ -201,6 +205,8 @@ public sealed class SondeHubService
             GetDouble(entry, "vel_h"),
             GetDouble(entry, "vel_v"),
             GetString(entry, "type"),
+            recoveredBy,
+            notes,
             false,
             false);
     }
@@ -321,6 +327,37 @@ public sealed class SondeHubService
             JsonValueKind.False => false,
             _ => null
         };
+    }
+
+    private static bool? GetRecovered(JsonElement sonde)
+    {
+        if (!sonde.TryGetProperty("recovery", out var recovery))
+        {
+            return null;
+        }
+
+        if (recovery.ValueKind == JsonValueKind.Object)
+        {
+            return GetBool(recovery, "recovered");
+        }
+
+        return recovery.ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            _ => null
+        };
+    }
+
+    private static string? GetRecoveryString(JsonElement sonde, string name)
+    {
+        if (!sonde.TryGetProperty("recovery", out var recovery) ||
+            recovery.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        return GetString(recovery, name);
     }
 
     private static DateTimeOffset? GetTimestamp(JsonElement element, string name)

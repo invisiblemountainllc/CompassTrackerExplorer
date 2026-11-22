@@ -24,6 +24,10 @@ public sealed partial class DatabasePage : Page
     private bool _referenceWarningShown;
     private bool _rowActionInProgress;
     private List<long>? _selectionBeforeRightClick;
+    private bool _favoritesHeaderFilterActive;
+    private bool _markDeleteHeaderFilterActive;
+    private ReadingFilter? _filterBeforeFavoritesHeader;
+    private ReadingFilter? _filterBeforeMarkDeleteHeader;
 
     public DatabasePage()
     {
@@ -99,6 +103,7 @@ public sealed partial class DatabasePage : Page
             DatabaseSortColumn.Agl => $"AGL ({AppSettings.AltitudeLabel})",
             DatabaseSortColumn.Type => "Type",
             DatabaseSortColumn.Recovery => "Recovery",
+            DatabaseSortColumn.RecoveredBy => "RecoveredBy",
             DatabaseSortColumn.Favorites => "Favorites",
             DatabaseSortColumn.MarkDelete => "MarkDelete",
             _ => string.Empty
@@ -117,6 +122,7 @@ public sealed partial class DatabasePage : Page
             DatabaseSortColumn.Agl => AglHeaderButton,
             DatabaseSortColumn.Type => TypeHeaderButton,
             DatabaseSortColumn.Recovery => RecoveryHeaderButton,
+            DatabaseSortColumn.RecoveredBy => RecoveredByHeaderButton,
             DatabaseSortColumn.Favorites => FavoritesHeaderButton,
             DatabaseSortColumn.MarkDelete => MarkDeleteHeaderButton,
             _ => throw new ArgumentOutOfRangeException(nameof(column))
@@ -135,15 +141,48 @@ public sealed partial class DatabasePage : Page
             var label = BaseHeaderText(column);
             var priority = _rowSorter.PriorityOf(column);
             var total = _rowSorter.Sorts.Count;
+            var filterIcon = GetHeaderFilterIcon(column);
 
-            button.Content = sort is null
+            var content = sort is null
                 ? label
                 : $"{label} {(sort.Direction == DatabaseSortDirection.Ascending ? "↑" : "↓")}";
+            if (filterIcon is not null)
+            {
+                content = $"{filterIcon} {content}";
+            }
+
+            button.Content = content;
             button.Style = sort is null
                 ? (Style)Resources["SortHeaderButtonStyle"]
                 : (Style)Resources[sort.Direction == DatabaseSortDirection.Ascending
                     ? "SortHeaderAscendingStyle"
                     : "SortHeaderDescendingStyle"];
+
+            if (filterIcon is not null)
+            {
+                ToolTipService.SetToolTip(
+                    button,
+                    column == DatabaseSortColumn.Favorites
+                        ? "Showing favorites only. Click to restore the previous filter."
+                        : "Showing rows marked for deletion only. Click to restore the previous filter.");
+                continue;
+            }
+
+            if (column == DatabaseSortColumn.Favorites || column == DatabaseSortColumn.MarkDelete)
+            {
+                var action = sort is null
+                    ? "sort descending"
+                    : sort.Direction == DatabaseSortDirection.Descending
+                        ? "sort ascending"
+                        : "show only rows with this flag set";
+                ToolTipService.SetToolTip(
+                    button,
+                    sort is null
+                        ? $"Click to sort by {label} (descending first)."
+                        : $"{label}: {(sort.Direction == DatabaseSortDirection.Ascending ? "ascending" : "descending")}, " +
+                          $"priority {priority} of {total}. Click to {action}.");
+                continue;
+            }
 
             ToolTipService.SetToolTip(
                 button,
@@ -155,11 +194,84 @@ public sealed partial class DatabasePage : Page
         }
     }
 
-    private void SortHeader_Click(object sender, RoutedEventArgs e)
+    private string? GetHeaderFilterIcon(DatabaseSortColumn column) =>
+        column == DatabaseSortColumn.Favorites && _favoritesHeaderFilterActive ? "★"
+        : column == DatabaseSortColumn.MarkDelete && _markDeleteHeaderFilterActive ? "🗑"
+        : null;
+
+    private async void SortHeader_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button button ||
             !Enum.TryParse(button.Tag as string, out DatabaseSortColumn column))
         {
+            return;
+        }
+
+        if (column == DatabaseSortColumn.Favorites || column == DatabaseSortColumn.MarkDelete)
+        {
+            await HandleQuadStateHeaderClickAsync(column);
+            return;
+        }
+
+        _rowSorter.Cycle(column);
+        UpdateSortHeaders();
+        ApplySort();
+    }
+
+    private async Task HandleQuadStateHeaderClickAsync(DatabaseSortColumn column)
+    {
+        var isFavorites = column == DatabaseSortColumn.Favorites;
+        var isActive = isFavorites ? _favoritesHeaderFilterActive : _markDeleteHeaderFilterActive;
+
+        if (isActive)
+        {
+            if (isFavorites)
+            {
+                _favoritesHeaderFilterActive = false;
+                FilterState.Current = _filterBeforeFavoritesHeader;
+                _filterBeforeFavoritesHeader = null;
+            }
+            else
+            {
+                _markDeleteHeaderFilterActive = false;
+                FilterState.Current = _filterBeforeMarkDeleteHeader;
+                _filterBeforeMarkDeleteHeader = null;
+            }
+
+            SyncFilterUiFromState(FilterState.Current);
+            UpdateFilterSummary(FilterState.Current);
+            UpdateSortHeaders();
+            await LoadAsync(FilterState.Current);
+            return;
+        }
+
+        var currentSort = _rowSorter.Sorts.FirstOrDefault(sort => sort.Column == column);
+        if (currentSort?.Direction == DatabaseSortDirection.Ascending)
+        {
+            // Fourth state: filter to only rows with this flag set.
+            var previousFilter = FilterState.Current;
+            var baseFilter = previousFilter ?? new ReadingFilter();
+            var newFilter = isFavorites
+                ? baseFilter.WithFavoritesOnly(true)
+                : baseFilter.WithMarkDeleteOnly(true);
+
+            if (isFavorites)
+            {
+                _filterBeforeFavoritesHeader = previousFilter;
+                _favoritesHeaderFilterActive = true;
+            }
+            else
+            {
+                _filterBeforeMarkDeleteHeader = previousFilter;
+                _markDeleteHeaderFilterActive = true;
+            }
+
+            FilterState.Current = newFilter;
+            SyncFilterUiFromState(newFilter);
+            UpdateFilterSummary(newFilter);
+            _rowSorter.Cycle(column); // ascending -> off
+            UpdateSortHeaders();
+            await LoadAsync(newFilter);
             return;
         }
 
@@ -570,8 +682,10 @@ public sealed partial class DatabasePage : Page
         }
 
         FilterState.Current = filter;
+        SyncHeaderFilterFlags(filter);
         StatusInfoBar.IsOpen = false;
         UpdateFilterSummary(filter);
+        UpdateSortHeaders();
         await LoadAsync(filter);
     }
 
@@ -583,6 +697,10 @@ public sealed partial class DatabasePage : Page
     private async void ClearFilter_Click(object sender, RoutedEventArgs e)
     {
         FilterState.Current = null;
+        _favoritesHeaderFilterActive = false;
+        _markDeleteHeaderFilterActive = false;
+        _filterBeforeFavoritesHeader = null;
+        _filterBeforeMarkDeleteHeader = null;
         LatitudeBox.Value = double.NaN;
         LongitudeBox.Value = double.NaN;
         RadiusBox.Value = double.NaN;
@@ -601,6 +719,7 @@ public sealed partial class DatabasePage : Page
         StatusInfoBar.IsOpen = false;
         UpdateGeofenceInfo();
         UpdateFilterSummary(null);
+        UpdateSortHeaders();
         await LoadAsync(null);
     }
 
@@ -741,6 +860,27 @@ public sealed partial class DatabasePage : Page
         AttributeHeaderText.Text = filter?.HasAttributes == true
             ? "Narrow results (active)"
             : "Narrow results (optional)";
+    }
+
+    private void SyncFilterUiFromState(ReadingFilter? filter)
+    {
+        RestoreAttributes(filter);
+        AttributeExpander.IsExpanded = filter?.HasAttributes == true;
+    }
+
+    private void SyncHeaderFilterFlags(ReadingFilter? filter)
+    {
+        if (_favoritesHeaderFilterActive && filter?.FavoritesOnly != true)
+        {
+            _favoritesHeaderFilterActive = false;
+            _filterBeforeFavoritesHeader = null;
+        }
+
+        if (_markDeleteHeaderFilterActive && filter?.MarkDeleteOnly != true)
+        {
+            _markDeleteHeaderFilterActive = false;
+            _filterBeforeMarkDeleteHeader = null;
+        }
     }
 
     private async Task LoadGeofencesAsync()

@@ -135,10 +135,19 @@ public static class KmlExportService
             AppendData(builder, "LosLat", FormatNumber(row.LosLat));
             AppendData(builder, "LosLon", FormatNumber(row.LosLon));
             AppendData(builder, $"LosAlt{altitudeSuffix}", FormatAltitude(row.LosAlt, units));
-            AppendData(builder, "VelH", FormatNumber(row.VelH));
-            AppendData(builder, "VelV", FormatNumber(row.VelV));
+            AppendData(builder, "VelH", FormatOneDecimal(row.VelH));
+            AppendData(builder, "VelV", FormatOneDecimal(row.VelV));
             AppendData(builder, "Type", row.Type);
             AppendData(builder, "Recovery", FormatBoolean(row.Recovery));
+            if (!string.IsNullOrWhiteSpace(row.RecoveredBy))
+            {
+                AppendData(builder, "RecoveredBy", row.RecoveredBy);
+            }
+
+            if (!string.IsNullOrWhiteSpace(row.Notes))
+            {
+                AppendData(builder, "Notes", row.Notes);
+            }
 
             if (row.Lat is { } lat && row.Lon is { } lon &&
                 row.LosLat is { } losLat && row.LosLon is { } losLon)
@@ -155,14 +164,14 @@ public static class KmlExportService
                     : "PredictedToLosM";
 
                 AppendData(builder, losDistanceName,
-                    losDistanceValue.ToString("0.###", CultureInfo.InvariantCulture));
+                    FormatOneDecimal(losDistanceValue));
             }
 
             builder.AppendLine("        </ExtendedData>");
             builder.AppendLine("        <Point>");
-            builder.AppendLine("          <altitudeMode>absolute</altitudeMode>");
+            builder.AppendLine("          <altitudeMode>clampToGround</altitudeMode>");
             builder.AppendLine(
-                $"          <coordinates>{FormatNumber(row.Lon)},{FormatNumber(row.Lat)},{FormatNumber(row.Alt ?? 0)}</coordinates>");
+                $"          <coordinates>{FormatNumber(row.Lon)},{FormatNumber(row.Lat)},0</coordinates>");
             builder.AppendLine("        </Point>");
             builder.AppendLine("      </Placemark>");
             exported++;
@@ -619,12 +628,15 @@ public static class KmlExportService
     private static string FormatNumber(double? value) =>
         value?.ToString("R", CultureInfo.InvariantCulture) ?? string.Empty;
 
+    private static string FormatOneDecimal(double? value) =>
+        value?.ToString("0.0", CultureInfo.InvariantCulture) ?? string.Empty;
+
     /// <summary>
     /// Altitudes are stored in feet; write them in the unit named by the
     /// ExtendedData field. Imperial values are intentionally left unchanged.
     /// </summary>
     private static string FormatAltitude(double? feet, DistanceUnit units) =>
-        FormatNumber(feet is { } value && units == DistanceUnit.Kilometers
+        FormatOneDecimal(feet is { } value && units == DistanceUnit.Kilometers
             ? value * 0.3048
             : feet);
 

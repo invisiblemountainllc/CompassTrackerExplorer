@@ -16,6 +16,7 @@ public enum DatabaseSortColumn
     Agl,
     Type,
     Recovery,
+    RecoveredBy,
     Favorites,
     MarkDelete
 }
@@ -171,6 +172,7 @@ public sealed class RowSorter
             DatabaseSortColumn.Agl => Finite(ReadingFilter.GetAgl(row.LosAlt, row.Alt)),
             DatabaseSortColumn.Type => row.Type,
             DatabaseSortColumn.Recovery => row.Recovery,
+            DatabaseSortColumn.RecoveredBy => row.RecoveredBy,
             DatabaseSortColumn.Favorites => row.Favorites,
             DatabaseSortColumn.MarkDelete => row.MarkDelete,
             _ => null

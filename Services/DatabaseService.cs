@@ -67,6 +67,8 @@ public sealed class DatabaseService
                 VelH REAL NULL,
                 VelV REAL NULL,
                 Type TEXT NULL,
+                RecoveredBy TEXT NULL,
+                Notes TEXT NULL,
                 Favorites INTEGER NOT NULL DEFAULT 0,
                 MarkDelete INTEGER NOT NULL DEFAULT 0,
                 ImportedAtUtc TEXT NOT NULL
@@ -98,6 +100,23 @@ public sealed class DatabaseService
             """;
 
         await command.ExecuteNonQueryAsync();
+        await EnsureRadiosondeColumnAsync(connection, "RecoveredBy", "TEXT NULL");
+        await EnsureRadiosondeColumnAsync(connection, "Notes", "TEXT NULL");
+    }
+
+    private static async Task EnsureRadiosondeColumnAsync(
+        SqliteConnection connection, string columnName, string definition)
+    {
+        try
+        {
+            var command = connection.CreateCommand();
+            command.CommandText = $"ALTER TABLE RadiosondeReadings ADD COLUMN {columnName} {definition};";
+            await command.ExecuteNonQueryAsync();
+        }
+        catch (SqliteException ex) when (ex.Message.Contains("duplicate column name", StringComparison.OrdinalIgnoreCase))
+        {
+            // Column already exists.
+        }
     }
 
     /// <summary>
@@ -232,7 +251,7 @@ public sealed class DatabaseService
         var findCommand = connection.CreateCommand();
         findCommand.Transaction = transaction;
         findCommand.CommandText =
-            "SELECT Id, TimeReceived FROM RadiosondeReadings WHERE RadiosondeId = $id;";
+            "SELECT Id, TimeReceived, Recovery FROM RadiosondeReadings WHERE RadiosondeId = $id;";
         var findId = findCommand.Parameters.Add("$id", SqliteType.Text);
 
         var deleteCommand = connection.CreateCommand();
@@ -250,6 +269,7 @@ public sealed class DatabaseService
             findId.Value = reading.RadiosondeId;
             var rowCount = 0;
             DateTimeOffset? storedTime = null;
+            bool? storedRecovery = null;
 
             await using (var reader = await findCommand.ExecuteReaderAsync())
             {
@@ -257,14 +277,18 @@ public sealed class DatabaseService
                 {
                     rowCount++;
                     var time = GetNullableTimestamp(reader, 1);
-                    if (storedTime is null || (time is not null && time > storedTime))
+                    var recovery = GetNullableBool(reader, 2);
+                    if (rowCount == 1 || ShouldPreferIncoming(storedTime, storedRecovery, time, recovery))
                     {
+                        // Track the best existing row: the one we would keep if no
+                        // incoming row replaced this sonde.
                         storedTime = time;
+                        storedRecovery = recovery;
                     }
                 }
             }
 
-            if (rowCount > 0 && !IsNewer(reading.TimeReceived, storedTime))
+            if (rowCount > 0 && !ShouldPreferIncoming(storedTime, storedRecovery, reading.TimeReceived, reading.Recovery))
             {
                 unchanged++;
                 continue;
@@ -423,10 +447,10 @@ public sealed class DatabaseService
             """
             INSERT INTO RadiosondeReadings (
                 RadiosondeId, Recovery, Lat, Lon, Alt, TimeReceived,
-                LosLat, LosLon, LosAlt, VelH, VelV, Type, Favorites, MarkDelete, ImportedAtUtc)
+                LosLat, LosLon, LosAlt, VelH, VelV, Type, RecoveredBy, Notes, Favorites, MarkDelete, ImportedAtUtc)
             VALUES (
                 $id, $recovery, $lat, $lon, $alt, $timeReceived,
-                $losLat, $losLon, $losAlt, $velH, $velV, $type, $favorites, $markDelete, $importedAt);
+                $losLat, $losLon, $losAlt, $velH, $velV, $type, $recoveredBy, $notes, $favorites, $markDelete, $importedAt);
             """;
 
         var id = command.Parameters.Add("$id", SqliteType.Text);
@@ -441,6 +465,8 @@ public sealed class DatabaseService
         var velH = command.Parameters.Add("$velH", SqliteType.Real);
         var velV = command.Parameters.Add("$velV", SqliteType.Real);
         var type = command.Parameters.Add("$type", SqliteType.Text);
+        var recoveredBy = command.Parameters.Add("$recoveredBy", SqliteType.Text);
+        var notes = command.Parameters.Add("$notes", SqliteType.Text);
         var favorites = command.Parameters.Add("$favorites", SqliteType.Integer);
         var markDelete = command.Parameters.Add("$markDelete", SqliteType.Integer);
         var importedAt = command.Parameters.Add("$importedAt", SqliteType.Text);
@@ -461,6 +487,8 @@ public sealed class DatabaseService
             velH.Value = (object?)reading.VelH ?? DBNull.Value;
             velV.Value = (object?)reading.VelV ?? DBNull.Value;
             type.Value = (object?)reading.Type ?? DBNull.Value;
+            recoveredBy.Value = (object?)reading.RecoveredBy ?? DBNull.Value;
+            notes.Value = (object?)reading.Notes ?? DBNull.Value;
             favorites.Value = reading.Favorites ? 1L : 0L;
             markDelete.Value = reading.MarkDelete ? 1L : 0L;
             importedAt.Value = importTimestamp;
@@ -528,7 +556,7 @@ public sealed class DatabaseService
 
         var sql = new StringBuilder();
         sql.AppendLine("SELECT Id, RadiosondeId, Recovery, Lat, Lon, Alt, TimeReceived,");
-        sql.AppendLine("       LosLat, LosLon, LosAlt, VelH, VelV, Type, Favorites, MarkDelete");
+        sql.AppendLine("       LosLat, LosLon, LosAlt, VelH, VelV, Type, RecoveredBy, Notes, Favorites, MarkDelete");
         sql.AppendLine("FROM RadiosondeReadings");
 
         if (conditions.Count > 0)
@@ -1144,12 +1172,42 @@ public sealed class DatabaseService
             GetNullableDouble(reader, 10),
             GetNullableDouble(reader, 11),
             reader.IsDBNull(12) ? null : reader.GetString(12),
-            reader.GetInt64(13) != 0,
-            reader.GetInt64(14) != 0);
+            reader.IsDBNull(13) ? null : reader.GetString(13),
+            reader.IsDBNull(14) ? null : reader.GetString(14),
+            reader.GetInt64(15) != 0,
+            reader.GetInt64(16) != 0);
 
 
     private static bool IsNewer(DateTimeOffset? candidate, DateTimeOffset? current) =>
         candidate is not null && (current is null || candidate > current);
+
+    /// <summary>
+    /// Returns true when the incoming row should replace the existing one for the
+    /// same radiosonde id: newer datetime wins; if datetimes are identical,
+    /// Recovery=true wins; if datetime and Recovery are the same, keep existing.
+    /// </summary>
+    private static bool ShouldPreferIncoming(
+        DateTimeOffset? existingTime,
+        bool? existingRecovery,
+        DateTimeOffset? incomingTime,
+        bool? incomingRecovery)
+    {
+        var existingTicks = existingTime?.UtcTicks ?? long.MinValue;
+        var incomingTicks = incomingTime?.UtcTicks ?? long.MinValue;
+        if (incomingTicks != existingTicks)
+        {
+            return incomingTicks > existingTicks;
+        }
+
+        var existingIsRecovered = existingRecovery == true;
+        var incomingIsRecovered = incomingRecovery == true;
+        if (incomingIsRecovered != existingIsRecovered)
+        {
+            return incomingIsRecovered;
+        }
+
+        return false;
+    }
 
     private static long? ToDb(bool? value) => value is null ? null : value.Value ? 1L : 0L;
 
@@ -1196,6 +1254,8 @@ public sealed record RadiosondeReading(
     double? VelH,
     double? VelV,
     string? Type,
+    string? RecoveredBy,
+    string? Notes,
     bool Favorites,
     bool MarkDelete);
 
@@ -1216,6 +1276,8 @@ public sealed record StoredRadiosondeReading(
     double? VelH,
     double? VelV,
     string? Type,
+    string? RecoveredBy,
+    string? Notes,
     bool Favorites,
     bool MarkDelete)
 {

@@ -31,6 +31,8 @@ public static class CsvExportService
         "Vel_H",
         "Vel_V",
         "Type",
+        "RecoveredBy",
+        "Notes",
         "Favorites",
         "MarkDelete"
     ];
@@ -57,6 +59,8 @@ public static class CsvExportService
                 .Append(FormatDouble(row.VelH)).Append(',')
                 .Append(FormatDouble(row.VelV)).Append(',')
                 .Append(Escape(row.Type ?? string.Empty)).Append(',')
+                .Append(Escape(row.RecoveredBy ?? string.Empty)).Append(',')
+                .Append(Escape(row.Notes ?? string.Empty)).Append(',')
                 .Append(FormatBoolean(row.Favorites)).Append(',')
                 .Append(FormatBoolean(row.MarkDelete))
                 .AppendLine();

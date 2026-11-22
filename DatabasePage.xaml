@@ -597,6 +597,7 @@
                         <ColumnDefinition Width="76" />
                         <ColumnDefinition Width="60" />
                         <ColumnDefinition Width="70" />
+                        <ColumnDefinition Width="96" />
                         <ColumnDefinition Width="70" />
                         <ColumnDefinition Width="92" />
                     </Grid.ColumnDefinitions>
@@ -691,8 +692,17 @@
                         Style="{StaticResource SortHeaderButtonStyle}"
                         Tag="Recovery" />
                     <Button
-                        x:Name="FavoritesHeaderButton"
+                        x:Name="RecoveredByHeaderButton"
                         Grid.Column="10"
+                        AutomationProperties.AutomationId="SortHeaderRecoveredBy"
+                        AutomationProperties.Name="Sort by recovered by"
+                        Click="SortHeader_Click"
+                        Content="RecoveredBy"
+                        Style="{StaticResource SortHeaderButtonStyle}"
+                        Tag="RecoveredBy" />
+                    <Button
+                        x:Name="FavoritesHeaderButton"
+                        Grid.Column="11"
                         AutomationProperties.AutomationId="SortHeaderFavorites"
                         AutomationProperties.Name="Sort by favorites"
                         Click="SortHeader_Click"
@@ -701,7 +711,7 @@
                         Tag="Favorites" />
                     <Button
                         x:Name="MarkDeleteHeaderButton"
-                        Grid.Column="11"
+                        Grid.Column="12"
                         AutomationProperties.AutomationId="SortHeaderMarkDelete"
                         AutomationProperties.Name="Sort by mark for deletion"
                         Click="SortHeader_Click"
@@ -761,6 +771,7 @@
                                     <ColumnDefinition Width="76" />
                                     <ColumnDefinition Width="60" />
                                     <ColumnDefinition Width="70" />
+                                    <ColumnDefinition Width="96" />
                                     <ColumnDefinition Width="70" />
                                     <ColumnDefinition Width="92" />
                                 </Grid.ColumnDefinitions>
@@ -805,9 +816,14 @@
                                     Text="{x:Bind local:DatabasePage.FormatRecovery(Recovery), Mode=OneTime}" />
                                 <TextBlock
                                     Grid.Column="10"
-                                    Text="{x:Bind local:DatabasePage.FormatFavorites(Favorites), Mode=OneTime}" />
+                                    Text="{x:Bind RecoveredBy, Mode=OneTime}"
+                                    TextTrimming="CharacterEllipsis"
+                                    ToolTipService.ToolTip="{x:Bind RecoveredBy, Mode=OneTime}" />
                                 <TextBlock
                                     Grid.Column="11"
+                                    Text="{x:Bind local:DatabasePage.FormatFavorites(Favorites), Mode=OneTime}" />
+                                <TextBlock
+                                    Grid.Column="12"
                                     Text="{x:Bind local:DatabasePage.FormatMarkDelete(MarkDelete), Mode=OneTime}" />
                             </Grid>
                         </DataTemplate>
