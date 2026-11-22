@@ -494,6 +494,7 @@
                                 <x:String>Distance</x:String>
                                 <x:String>Alt</x:String>
                                 <x:String>AGL</x:String>
+                                <x:String>Recovery</x:String>
                             </ComboBox>
 
                             <ComboBox
@@ -504,10 +505,10 @@
                                 Header="No. color bins"
                                 SelectedIndex="1"
                                 SelectionChanged="KmlColorBinsCombo_SelectionChanged">
-                                <x:String>2</x:String>
-                                <x:String>3</x:String>
-                                <x:String>4</x:String>
-                                <x:String>5</x:String>
+                                <ComboBoxItem Content="2" />
+                                <ComboBoxItem Content="3" />
+                                <ComboBoxItem Content="4" />
+                                <ComboBoxItem Content="5" />
                             </ComboBox>
                         </StackPanel>
 

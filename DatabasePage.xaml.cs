@@ -38,7 +38,7 @@ public sealed partial class DatabasePage : Page
         AutoColorKmlToggle.IsOn = AppSettings.KmlAutoColor;
         KmlColorFieldCombo.SelectedIndex = (int)AppSettings.KmlColorField;
         KmlColorBinsCombo.SelectedIndex =
-            AppSettings.KmlColorBinCount - AppSettings.MinKmlColorBinCount;
+            AppSettings.EffectiveKmlColorBinCount - AppSettings.MinKmlColorBinCount;
 
         AlternateLatitudeBox.Value = AppSettings.AlternateReferenceLatitude ?? double.NaN;
         AlternateLongitudeBox.Value = AppSettings.AlternateReferenceLongitude ?? double.NaN;
@@ -571,6 +571,7 @@ public sealed partial class DatabasePage : Page
 
     private async void DatabasePage_Loaded(object sender, RoutedEventArgs e)
     {
+        UpdateKmlBinOptions();
         await LoadGeofencesAsync();
 
         var filter = FilterState.Current;
@@ -743,13 +744,42 @@ public sealed partial class DatabasePage : Page
     {
         if (_initialized && KmlColorFieldCombo.SelectedIndex >= 0)
         {
+            UpdateKmlBinOptions();
             AppSettings.KmlColorField = (KmlColorField)KmlColorFieldCombo.SelectedIndex;
+        }
+    }
+
+    /// <summary>
+    /// Recovery is a two-state field, so only the two-bin option is available
+    /// while it is selected. Switching to another field re-enables all counts.
+    /// </summary>
+    private void UpdateKmlBinOptions()
+    {
+        var recoverySelected = KmlColorFieldCombo.SelectedIndex == (int)KmlColorField.Recovery;
+
+        var desiredIndex = recoverySelected
+            ? 0
+            : AppSettings.KmlColorBinCount - AppSettings.MinKmlColorBinCount;
+
+        if (KmlColorBinsCombo.SelectedIndex != desiredIndex)
+        {
+            KmlColorBinsCombo.SelectedIndex = desiredIndex;
+        }
+
+        for (var i = 1; i < KmlColorBinsCombo.Items.Count; i++)
+        {
+            if (KmlColorBinsCombo.Items[i] is ComboBoxItem item)
+            {
+                item.IsEnabled = !recoverySelected;
+            }
         }
     }
 
     private void KmlColorBinsCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_initialized && KmlColorBinsCombo.SelectedIndex >= 0)
+        if (_initialized &&
+            KmlColorFieldCombo.SelectedIndex != (int)KmlColorField.Recovery &&
+            KmlColorBinsCombo.SelectedIndex >= 0)
         {
             AppSettings.KmlColorBinCount =
                 KmlColorBinsCombo.SelectedIndex + AppSettings.MinKmlColorBinCount;

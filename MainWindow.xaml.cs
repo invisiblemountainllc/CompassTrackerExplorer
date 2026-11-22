@@ -152,7 +152,7 @@ public sealed partial class MainWindow : Window
         var colorOptions = new KmlColorOptions(
             AppSettings.KmlAutoColor,
             AppSettings.KmlColorField,
-            AppSettings.KmlColorBinCount);
+            AppSettings.EffectiveKmlColorBinCount);
 
         try
         {
@@ -231,11 +231,19 @@ public sealed partial class MainWindow : Window
             }
             if (colorOptions.AutoColor)
             {
-                var extreme = colorOptions.Field == KmlColorField.Received ? "newest" : "lowest";
                 message.AppendLine();
-                message.Append($"Marker colors are binned by {DescribeKmlColorField(colorOptions.Field)} " +
-                    $"into {Math.Clamp(colorOptions.BinCount, AppSettings.MinKmlColorBinCount, AppSettings.MaxKmlColorBinCount)} " +
-                    $"styles; the {extreme} values use the base color.");
+                if (colorOptions.Field == KmlColorField.Recovery)
+                {
+                    message.Append("Marker colors are binned by Recovery into 2 styles: " +
+                        "not-recovered sondes use the base color, recovered sondes use a second color.");
+                }
+                else
+                {
+                    var extreme = colorOptions.Field == KmlColorField.Received ? "newest" : "lowest";
+                    message.Append($"Marker colors are binned by {DescribeKmlColorField(colorOptions.Field)} " +
+                        $"into {Math.Clamp(colorOptions.BinCount, AppSettings.MinKmlColorBinCount, AppSettings.MaxKmlColorBinCount)} " +
+                        $"styles; the {extreme} values use the base color.");
+                }
             }
 
             message.AppendLine();
@@ -331,6 +339,7 @@ public sealed partial class MainWindow : Window
             KmlColorField.Distance => "Distance",
             KmlColorField.Alt => "Alt",
             KmlColorField.Agl => "AGL",
+            KmlColorField.Recovery => "Recovery",
             _ => field.ToString()
         };
 

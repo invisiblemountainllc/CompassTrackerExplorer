@@ -8,5 +8,6 @@ public enum KmlColorField
     Received,
     Distance,
     Alt,
-    Agl
+    Agl,
+    Recovery
 }

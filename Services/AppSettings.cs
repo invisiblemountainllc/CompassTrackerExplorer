@@ -121,6 +121,13 @@ public static class AppSettings
     }
 
     /// <summary>
+    /// Bin count to use for the selected color field. Recovery is a two-state
+    /// field (recovered or not), so it always uses exactly two color styles.
+    /// </summary>
+    public static int EffectiveKmlColorBinCount =>
+        KmlColorField == KmlColorField.Recovery ? MinKmlColorBinCount : KmlColorBinCount;
+
+    /// <summary>
     /// User reference position in WGS 84 decimal degrees. Latitude/longitude and
     /// radius are required to draw the reference circle; altitude is informational
     /// and is stored in feet so it follows the app's existing altitude convention.

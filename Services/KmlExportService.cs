@@ -287,10 +287,13 @@ public static class KmlExportService
             return null;
         }
 
-        var binCount = Math.Clamp(
-            options.BinCount,
-            AppSettings.MinKmlColorBinCount,
-            AppSettings.MaxKmlColorBinCount);
+        var recoveryField = options.Field == KmlColorField.Recovery;
+        var binCount = recoveryField
+            ? AppSettings.MinKmlColorBinCount
+            : Math.Clamp(
+                options.BinCount,
+                AppSettings.MinKmlColorBinCount,
+                AppSettings.MaxKmlColorBinCount);
 
         var values = sourceRows
             .Select(row => ColorValue(row, options.Field))
@@ -299,7 +302,14 @@ public static class KmlExportService
             .ToList();
 
         var upperBounds = new List<double>();
-        if (values.Count > 0)
+        if (recoveryField)
+        {
+            // A fixed split keeps the two styles distinct even when every
+            // source row has the same recovery state, which would otherwise
+            // produce no upper bound at all.
+            upperBounds.Add(0.5);
+        }
+        else if (values.Count > 0)
         {
             var min = values.Min();
             var span = values.Max() - min;
@@ -355,6 +365,9 @@ public static class KmlExportService
                 row.Lat, row.Lon, AppSettings.ActiveReferencePosition),
             KmlColorField.Alt => row.Alt,
             KmlColorField.Agl => ReadingFilter.GetAgl(row.LosAlt, row.Alt),
+            // Null means the recovery state is unknown; treat it as not
+            // recovered so recovered sondes are the only ones in the second bin.
+            KmlColorField.Recovery => row.Recovery == true ? 1.0 : 0.0,
             _ => null
         };
 
