@@ -5,7 +5,12 @@ namespace CompassTrackerExplorer.Services;
 /// </summary>
 public enum KmlMarkerIcon
 {
-    SmallCircle
+    SmallCircle,
+    ShadedDot,
+    Star,
+    CrossHairs,
+    Target,
+    Triangle
 }
 
 /// <summary>
@@ -14,17 +19,37 @@ public enum KmlMarkerIcon
 /// </summary>
 public static class KmlMarkerIconOptions
 {
-    public static readonly KmlMarkerIcon[] All = [KmlMarkerIcon.SmallCircle];
+    private const string ShapeUrlPrefix = "https://maps.google.com/mapfiles/kml/shapes/";
+
+    public static readonly KmlMarkerIcon[] All =
+    [
+        KmlMarkerIcon.SmallCircle,
+        KmlMarkerIcon.ShadedDot,
+        KmlMarkerIcon.Star,
+        KmlMarkerIcon.CrossHairs,
+        KmlMarkerIcon.Target,
+        KmlMarkerIcon.Triangle
+    ];
 
     public static string DisplayName(KmlMarkerIcon icon) => icon switch
     {
         KmlMarkerIcon.SmallCircle => "Small circle",
+        KmlMarkerIcon.ShadedDot => "Shaded dot",
+        KmlMarkerIcon.Star => "Star",
+        KmlMarkerIcon.CrossHairs => "Crosshairs",
+        KmlMarkerIcon.Target => "Target",
+        KmlMarkerIcon.Triangle => "Triangle",
         _ => icon.ToString()
     };
 
     public static string IconUrl(KmlMarkerIcon icon) => icon switch
     {
-        KmlMarkerIcon.SmallCircle => "https://maps.google.com/mapfiles/kml/shapes/placemark_circle.png",
-        _ => "https://maps.google.com/mapfiles/kml/shapes/placemark_circle.png"
+        KmlMarkerIcon.SmallCircle => $"{ShapeUrlPrefix}placemark_circle.png",
+        KmlMarkerIcon.ShadedDot => $"{ShapeUrlPrefix}shaded_dot.png",
+        KmlMarkerIcon.Star => $"{ShapeUrlPrefix}star.png",
+        KmlMarkerIcon.CrossHairs => $"{ShapeUrlPrefix}cross-hairs.png",
+        KmlMarkerIcon.Target => $"{ShapeUrlPrefix}target.png",
+        KmlMarkerIcon.Triangle => $"{ShapeUrlPrefix}triangle.png",
+        _ => $"{ShapeUrlPrefix}placemark_circle.png"
     };
 }
