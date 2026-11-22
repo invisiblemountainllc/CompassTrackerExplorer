@@ -202,8 +202,8 @@ public sealed class SondeHubService
             GetDouble(entry, "lat"),
             GetDouble(entry, "lon"),
             ToFeet(GetDouble(entry, "alt")),
-            GetDouble(entry, "vel_h"),
-            GetDouble(entry, "vel_v"),
+            ToVelocityUnit(GetDouble(entry, "vel_h")),
+            ToVelocityUnit(GetDouble(entry, "vel_v")),
             GetString(entry, "type"),
             recoveredBy,
             notes,
@@ -218,6 +218,23 @@ public sealed class SondeHubService
     /// display when the user's distance unit is kilometers.
     /// </summary>
     private static double? ToFeet(double? meters) => meters is { } value ? value / 0.3048 : null;
+
+    /// <summary>
+    /// SondeHub reports velocity in meters/second. When the app is set to
+    /// Imperial units, store velocity as feet/minute to stay consistent with the
+    /// selected unit system; Metric keeps meters/second.
+    /// </summary>
+    private static double? ToVelocityUnit(double? metersPerSecond)
+    {
+        if (metersPerSecond is not { } value)
+        {
+            return null;
+        }
+
+        return AppSettings.Units == DistanceUnit.Miles
+            ? value * (60.0 / 0.3048)
+            : value;
+    }
 
     /// <summary>
     /// Returns the most recent summary entry. SondeHub returns the entries as an
