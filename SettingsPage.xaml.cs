@@ -1,9 +1,12 @@
 using System.Globalization;
+using System.IO;
+using System.Text;
 using CompassTrackerExplorer.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.Windows.Storage.Pickers;
 using Windows.UI;
 
 namespace CompassTrackerExplorer;
@@ -23,19 +26,37 @@ public sealed partial class SettingsPage : Page
     {
         InitializeComponent();
 
-        UnitsSelector.SelectedIndex = AppSettings.Units == DistanceUnit.Miles ? 1 : 0;
-        UpdateColorPreview(FromHex(AppSettings.MarkerColor));
-        GeofenceToggle.IsOn = AppSettings.KmlShowGeofence;
-        ReferenceCircleToggle.IsOn = AppSettings.KmlShowReferenceCircle;
-        ClampToGroundToggle.IsOn = AppSettings.KmlClampToGround;
-        UpdateReferenceUnitLabels();
-        LoadReferenceValues();
+        LoadSettingsIntoUi();
 
         _initialized = true;
         UnitsSelector.SelectionChanged += UnitsSelector_SelectionChanged;
         GeofenceToggle.Toggled += GeofenceToggle_Toggled;
         ReferenceCircleToggle.Toggled += ReferenceCircleToggle_Toggled;
         ClampToGroundToggle.Toggled += ClampToGroundToggle_Toggled;
+    }
+
+    /// <summary>
+    /// Pushes the stored values into every control. Events are suppressed while
+    /// reloading so importing a file cannot write partially restored values
+    /// back to AppSettings through the normal change handlers.
+    /// </summary>
+    private void LoadSettingsIntoUi()
+    {
+        _initialized = false;
+        try
+        {
+            UnitsSelector.SelectedIndex = AppSettings.Units == DistanceUnit.Miles ? 1 : 0;
+            UpdateColorPreview(FromHex(AppSettings.MarkerColor));
+            GeofenceToggle.IsOn = AppSettings.KmlShowGeofence;
+            ReferenceCircleToggle.IsOn = AppSettings.KmlShowReferenceCircle;
+            ClampToGroundToggle.IsOn = AppSettings.KmlClampToGround;
+            UpdateReferenceUnitLabels();
+            LoadReferenceValues();
+        }
+        finally
+        {
+            _initialized = true;
+        }
     }
 
     private void UnitsSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -271,5 +292,130 @@ public sealed partial class SettingsPage : Page
         }
 
         return Color.FromArgb(255, red, green, blue);
+    }
+
+    private async void ExportSettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var picker = new FileSavePicker(XamlRoot.ContentIslandEnvironment.AppWindowId)
+            {
+                Title = "Export settings to CSV",
+                SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+                SuggestedFileName = $"compass-tracker-settings-{DateTime.Now:yyyyMMdd-HHmm}"
+            };
+            picker.FileTypeChoices.Add("CSV file", new List<string> { ".csv" });
+
+            var file = await picker.PickSaveFileAsync();
+            if (file is null || string.IsNullOrEmpty(file.Path))
+            {
+                return;
+            }
+
+            await File.WriteAllTextAsync(file.Path, SettingsCsvService.CreateSettingsCsv(), new UTF8Encoding(true));
+
+            ShowSettingsInfoBar(
+                InfoBarSeverity.Success,
+                "Settings exported",
+                $"Saved all settings to {Path.GetFileName(file.Path)}.");
+        }
+        catch (Exception ex)
+        {
+            ShowSettingsInfoBar(InfoBarSeverity.Error, "Export failed", ex.Message);
+        }
+    }
+
+    private async void ImportSettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_dialogOpen)
+        {
+            return;
+        }
+
+        _dialogOpen = true;
+        try
+        {
+            var picker = new FileOpenPicker(XamlRoot.ContentIslandEnvironment.AppWindowId)
+            {
+                Title = "Choose a settings CSV file",
+                SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+                ViewMode = PickerViewMode.List
+            };
+            picker.FileTypeFilter.Add(".csv");
+
+            var file = await picker.PickSingleFileAsync();
+            if (file is null || string.IsNullOrEmpty(file.Path))
+            {
+                return;
+            }
+
+            var document = SettingsCsvService.ParseSettingsCsv(
+                await File.ReadAllTextAsync(file.Path));
+
+            if (!string.Equals(document.Version, AppInfo.VersionName, StringComparison.OrdinalIgnoreCase) &&
+                !await ConfirmVersionMismatchAsync(document.Version))
+            {
+                return;
+            }
+
+            var result = SettingsCsvService.Apply(document);
+            LoadSettingsIntoUi();
+
+            var fileName = Path.GetFileName(file.Path);
+            var message = $"Applied {result.Applied} setting(s) from {fileName}.";
+            if (result.Skipped > 0)
+            {
+                message += $" Skipped {result.Skipped} unrecognized or invalid value(s).";
+            }
+            if (document.SkippedRows > 0)
+            {
+                message += $" Skipped {document.SkippedRows} incomplete row(s).";
+            }
+
+            ShowSettingsInfoBar(
+                result.Skipped > 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success,
+                "Settings imported",
+                message);
+        }
+        catch (Exception ex)
+        {
+            ShowSettingsInfoBar(InfoBarSeverity.Error, "Import failed", ex.Message);
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
+    }
+
+    private async Task<bool> ConfirmVersionMismatchAsync(string? fileVersion)
+    {
+        var versionText = string.IsNullOrWhiteSpace(fileVersion)
+            ? "an unknown version"
+            : $"version {fileVersion}";
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "Software version mismatch",
+            Content = new TextBlock
+            {
+                Text = $"This settings file was exported from {versionText}, but the running app is version {AppInfo.VersionName}. " +
+                       "Not all settings might be imported.\n\nDo you want to continue anyway?",
+                TextWrapping = TextWrapping.Wrap
+            },
+            PrimaryButtonText = "Import anyway",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close
+        };
+
+        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+    }
+
+    private void ShowSettingsInfoBar(InfoBarSeverity severity, string title, string message)
+    {
+        SettingsInfoBar.Severity = severity;
+        SettingsInfoBar.Title = title;
+        SettingsInfoBar.Message = message;
+        SettingsInfoBar.IsOpen = true;
     }
 }

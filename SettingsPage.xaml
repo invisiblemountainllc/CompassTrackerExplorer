@@ -210,6 +210,42 @@
                 </StackPanel>
             </Border>
 
+            <Border
+                Padding="20"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <StackPanel Spacing="12">
+                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Settings backup" />
+                    <TextBlock
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource BodyTextBlockStyle}"
+                        Text="Save every setting to a CSV file, or restore them from a file exported by this app."
+                        TextWrapping="Wrap" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Button
+                            x:Name="ExportSettingsButton"
+                            AutomationProperties.AutomationId="ExportSettingsCsv"
+                            AutomationProperties.Name="Export settings to csv"
+                            Click="ExportSettingsButton_Click"
+                            Content="Export settings to csv" />
+                        <Button
+                            x:Name="ImportSettingsButton"
+                            AutomationProperties.AutomationId="ImportSettingsCsv"
+                            AutomationProperties.Name="Import settings from csv"
+                            Click="ImportSettingsButton_Click"
+                            Content="Import settings from csv" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <InfoBar
+                x:Name="SettingsInfoBar"
+                IsClosable="True"
+                IsOpen="False" />
+
             <TextBlock
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 Style="{StaticResource CaptionTextBlockStyle}"
