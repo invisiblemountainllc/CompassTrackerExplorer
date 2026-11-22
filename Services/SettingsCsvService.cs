@@ -137,6 +137,8 @@ public static class SettingsCsvService
         (nameof(AppSettings.KmlAutoColor), AppSettings.KmlAutoColor.ToString()),
         (nameof(AppSettings.KmlColorField), AppSettings.KmlColorField.ToString()),
         (nameof(AppSettings.KmlColorBinCount), AppSettings.KmlColorBinCount.ToString(CultureInfo.InvariantCulture)),
+        (nameof(AppSettings.KmlMarkerScale), AppSettings.KmlMarkerScale.ToString(CultureInfo.InvariantCulture)),
+        (nameof(AppSettings.KmlMarkerIcon), AppSettings.KmlMarkerIcon.ToString()),
         (nameof(AppSettings.ReferenceLatitude), FormatDouble(AppSettings.ReferenceLatitude)),
         (nameof(AppSettings.ReferenceLongitude), FormatDouble(AppSettings.ReferenceLongitude)),
         (nameof(AppSettings.ReferenceAltitudeFeet), FormatDouble(AppSettings.ReferenceAltitudeFeet)),
@@ -181,6 +183,15 @@ public static class SettingsCsvService
             case nameof(AppSettings.KmlColorBinCount):
                 return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var binCount) &&
                     Assign(() => AppSettings.KmlColorBinCount = binCount);
+
+            case nameof(AppSettings.KmlMarkerScale):
+                return double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var markerScale) &&
+                    double.IsFinite(markerScale) &&
+                    Assign(() => AppSettings.KmlMarkerScale = markerScale);
+
+            case nameof(AppSettings.KmlMarkerIcon):
+                return TryParseEnum(value, out KmlMarkerIcon markerIcon) &&
+                    Assign(() => AppSettings.KmlMarkerIcon = markerIcon);
 
             case nameof(AppSettings.ReferenceLatitude):
                 return TryParseNullableDouble(value, out var refLat) && Assign(() => AppSettings.ReferenceLatitude = refLat);

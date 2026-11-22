@@ -113,7 +113,7 @@
                     <TextBlock
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         Style="{StaticResource BodyTextBlockStyle}"
-                        Text="Choose the marker color and how exported geometry sits on the ground."
+                        Text="Choose the marker color, size, and icon, and how exported geometry sits on the ground."
                         TextWrapping="Wrap" />
 
                     <StackPanel Orientation="Horizontal" Spacing="12">
@@ -140,6 +140,37 @@
                             Style="{StaticResource BodyTextBlockStyle}"
                             VerticalAlignment="Center" />
                     </StackPanel>
+
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <NumberBox
+                            x:Name="MarkerScaleBox"
+                            AutomationProperties.AutomationId="KmlMarkerScale"
+                            AutomationProperties.Name="Marker scale"
+                            Header="Marker scale"
+                            LargeChange="0.5"
+                            Maximum="1.5"
+                            Minimum="0.5"
+                            SmallChange="0.1"
+                            SpinButtonPlacementMode="Compact"
+                            ValidationMode="InvalidInputOverwritten"
+                            ValueChanged="MarkerScaleBox_ValueChanged" />
+                        <ComboBox
+                            x:Name="MarkerIconCombo"
+                            Grid.Column="1"
+                            AutomationProperties.AutomationId="KmlMarkerIcon"
+                            AutomationProperties.Name="Marker icon"
+                            Header="Marker icon"
+                            SelectionChanged="MarkerIconCombo_SelectionChanged" />
+                    </Grid>
+                    <TextBlock
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="Scale controls the size of exported placemark markers. Accepted range is 0.5 to 1.5."
+                        TextWrapping="Wrap" />
 
                     <ToggleSwitch
                         x:Name="ClampToGroundToggle"

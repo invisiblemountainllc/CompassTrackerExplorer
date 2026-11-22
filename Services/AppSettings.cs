@@ -22,6 +22,8 @@ public static class AppSettings
     private const string KmlAutoColorKey = "KmlAutoColor";
     private const string KmlColorFieldKey = "KmlColorField";
     private const string KmlColorBinCountKey = "KmlColorBinCount";
+    private const string KmlMarkerScaleKey = "KmlMarkerScale";
+    private const string KmlMarkerIconKey = "KmlMarkerIcon";
     private const string ReferenceLatitudeKey = "ReferenceLatitude";
     private const string ReferenceLongitudeKey = "ReferenceLongitude";
     private const string ReferenceAltitudeKey = "ReferenceAltitudeFeet";
@@ -40,6 +42,9 @@ public static class AppSettings
     public const int MinKmlColorBinCount = 2;
     public const int MaxKmlColorBinCount = 5;
     public const int DefaultKmlColorBinCount = 3;
+    public const double MinKmlMarkerScale = 0.5;
+    public const double MaxKmlMarkerScale = 1.5;
+    public const double DefaultKmlMarkerScale = 0.6;
 
     public static DistanceUnit Units
     {
@@ -130,6 +135,38 @@ public static class AppSettings
         }
         set => ApplicationData.Current.LocalSettings.Values[KmlColorBinCountKey] =
             Math.Clamp(value, MinKmlColorBinCount, MaxKmlColorBinCount);
+    }
+
+    /// <summary>
+    /// Scale written to the KML IconStyle for exported placemarks.
+    /// </summary>
+    public static double KmlMarkerScale
+    {
+        get
+        {
+            var value = ApplicationData.Current.LocalSettings.Values[KmlMarkerScaleKey] as double?;
+            return value is { } scale && double.IsFinite(scale)
+                ? Math.Clamp(scale, MinKmlMarkerScale, MaxKmlMarkerScale)
+                : DefaultKmlMarkerScale;
+        }
+        set => ApplicationData.Current.LocalSettings.Values[KmlMarkerScaleKey] =
+            Math.Clamp(double.IsFinite(value) ? value : DefaultKmlMarkerScale,
+                MinKmlMarkerScale, MaxKmlMarkerScale);
+    }
+
+    /// <summary>
+    /// Icon written to the KML IconStyle for exported placemarks.
+    /// </summary>
+    public static KmlMarkerIcon KmlMarkerIcon
+    {
+        get
+        {
+            var value = ApplicationData.Current.LocalSettings.Values[KmlMarkerIconKey] as string;
+            return Enum.TryParse<KmlMarkerIcon>(value, out var icon) && Enum.IsDefined(icon)
+                ? icon
+                : KmlMarkerIcon.SmallCircle;
+        }
+        set => ApplicationData.Current.LocalSettings.Values[KmlMarkerIconKey] = value.ToString();
     }
 
     /// <summary>

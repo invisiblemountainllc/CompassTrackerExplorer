@@ -50,6 +50,11 @@ public sealed partial class SettingsPage : Page
             GeofenceToggle.IsOn = AppSettings.KmlShowGeofence;
             ReferenceCircleToggle.IsOn = AppSettings.KmlShowReferenceCircle;
             ClampToGroundToggle.IsOn = AppSettings.KmlClampToGround;
+            MarkerScaleBox.Value = AppSettings.KmlMarkerScale;
+            MarkerIconCombo.ItemsSource = Array.ConvertAll(
+                KmlMarkerIconOptions.All, KmlMarkerIconOptions.DisplayName);
+            MarkerIconCombo.SelectedIndex = Array.IndexOf(
+                KmlMarkerIconOptions.All, AppSettings.KmlMarkerIcon);
             UpdateReferenceUnitLabels();
             LoadReferenceValues();
         }
@@ -106,6 +111,29 @@ public sealed partial class SettingsPage : Page
         }
 
         AppSettings.KmlClampToGround = ClampToGroundToggle.IsOn;
+    }
+
+    private void MarkerScaleBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (!_initialized || double.IsNaN(args.NewValue))
+        {
+            return;
+        }
+
+        AppSettings.KmlMarkerScale = args.NewValue;
+    }
+
+    private void MarkerIconCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_initialized || MarkerIconCombo.SelectedIndex < 0)
+        {
+            return;
+        }
+
+        var icons = KmlMarkerIconOptions.All;
+        AppSettings.KmlMarkerIcon = MarkerIconCombo.SelectedIndex < icons.Length
+            ? icons[MarkerIconCombo.SelectedIndex]
+            : KmlMarkerIcon.SmallCircle;
     }
 
     private void ReferenceCircleToggle_Toggled(object sender, RoutedEventArgs e)

@@ -203,7 +203,9 @@ public sealed partial class MainWindow : Window
                 AppSettings.Units,
                 colorOptions,
                 colorSourceRows,
-                AppSettings.KmlClampToGround);
+                AppSettings.KmlClampToGround,
+                AppSettings.KmlMarkerScale,
+                AppSettings.KmlMarkerIcon);
             await File.WriteAllTextAsync(file.Path, result.Kml, new UTF8Encoding(false));
 
             var message = new StringBuilder();

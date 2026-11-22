@@ -50,7 +50,9 @@ public static class KmlExportService
         DistanceUnit units = DistanceUnit.Kilometers,
         KmlColorOptions? colorOptions = null,
         IReadOnlyList<StoredRadiosondeReading>? colorSourceRows = null,
-        bool clampToGround = true)
+        bool clampToGround = true,
+        double markerScale = AppSettings.DefaultKmlMarkerScale,
+        KmlMarkerIcon markerIcon = KmlMarkerIcon.SmallCircle)
     {
         var exported = 0;
         var skipped = 0;
@@ -71,7 +73,7 @@ public static class KmlExportService
         builder.AppendLine("<kml xmlns=\"http://www.opengis.net/kml/2.2\">");
         builder.AppendLine("  <Document>");
         builder.AppendLine("    <name>CompassTrackerExplorer radiosonde landings</name>");
-        AppendMarkerStyles(builder, markerColorHex, palette);
+        AppendMarkerStyles(builder, markerColorHex, palette, markerScale, markerIcon);
 
         if (drawGeofence)
         {
@@ -387,31 +389,46 @@ public static class KmlExportService
     private static void AppendMarkerStyles(
         StringBuilder builder,
         string markerColorHex,
-        KmlColorPalette? palette)
+        KmlColorPalette? palette,
+        double markerScale,
+        KmlMarkerIcon markerIcon)
     {
         if (palette is null)
         {
-            AppendMarkerStyle(builder, "sondeMarker", markerColorHex);
+            AppendMarkerStyle(builder, "sondeMarker", markerColorHex, markerScale, markerIcon);
             return;
         }
 
         for (var i = 0; i < palette.Colors.Count; i++)
         {
-            AppendMarkerStyle(builder, $"sondeMarker{i}", palette.Colors[i]);
+            AppendMarkerStyle(builder, $"sondeMarker{i}", palette.Colors[i], markerScale, markerIcon);
         }
     }
 
-    private static void AppendMarkerStyle(StringBuilder builder, string styleId, string colorHex)
+    private static void AppendMarkerStyle(
+        StringBuilder builder,
+        string styleId,
+        string colorHex,
+        double markerScale,
+        KmlMarkerIcon markerIcon)
     {
         builder.AppendLine($"    <Style id=\"{styleId}\">");
         builder.AppendLine("      <IconStyle>");
         builder.AppendLine($"        <color>{ToKmlColor(colorHex)}</color>");
-        builder.AppendLine("        <scale>0.6</scale>");
-        builder.AppendLine($"        <Icon><href>{MarkerIconUrl}</href></Icon>");
+        builder.AppendLine($"        <scale>{FormatMarkerScale(markerScale)}</scale>");
+        builder.AppendLine($"        <Icon><href>{KmlMarkerIconOptions.IconUrl(markerIcon)}</href></Icon>");
         builder.AppendLine("        <hotSpot x=\"0.5\" y=\"0.5\" xunits=\"fraction\" yunits=\"fraction\" />");
         builder.AppendLine("      </IconStyle>");
         builder.AppendLine("      <LabelStyle><scale>0</scale></LabelStyle>");
         builder.AppendLine("    </Style>");
+    }
+
+    private static string FormatMarkerScale(double scale)
+    {
+        var value = double.IsFinite(scale)
+            ? Math.Clamp(scale, AppSettings.MinKmlMarkerScale, AppSettings.MaxKmlMarkerScale)
+            : AppSettings.DefaultKmlMarkerScale;
+        return value.ToString("0.##", CultureInfo.InvariantCulture);
     }
 
     private static string ShiftHue(string hexRgb, double degrees)
