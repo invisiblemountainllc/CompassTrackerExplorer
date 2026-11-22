@@ -141,10 +141,10 @@
                             VerticalAlignment="Center" />
                     </StackPanel>
 
-                    <Grid ColumnSpacing="12">
+                    <Grid ColumnSpacing="12" HorizontalAlignment="Left">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="160" />
+                            <ColumnDefinition Width="160" />
                         </Grid.ColumnDefinitions>
                         <NumberBox
                             x:Name="MarkerScaleBox"
