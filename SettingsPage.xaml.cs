@@ -1,7 +1,9 @@
 using System.Globalization;
 using CompassTrackerExplorer.Services;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Windows.UI;
 
 namespace CompassTrackerExplorer;
@@ -15,16 +17,17 @@ public sealed partial class SettingsPage : Page
     private bool _initialized;
     private bool _syncingReferenceBoxes;
     private bool _revertingReferenceToggle;
+    private bool _dialogOpen;
 
     public SettingsPage()
     {
         InitializeComponent();
 
         UnitsSelector.SelectedIndex = AppSettings.Units == DistanceUnit.Miles ? 1 : 0;
-        MarkerColorPicker.Color = FromHex(AppSettings.MarkerColor);
-        UpdateColorText();
+        UpdateColorPreview(FromHex(AppSettings.MarkerColor));
         GeofenceToggle.IsOn = AppSettings.KmlShowGeofence;
         ReferenceCircleToggle.IsOn = AppSettings.KmlShowReferenceCircle;
+        ClampToGroundToggle.IsOn = AppSettings.KmlClampToGround;
         UpdateReferenceUnitLabels();
         LoadReferenceValues();
 
@@ -32,6 +35,7 @@ public sealed partial class SettingsPage : Page
         UnitsSelector.SelectionChanged += UnitsSelector_SelectionChanged;
         GeofenceToggle.Toggled += GeofenceToggle_Toggled;
         ReferenceCircleToggle.Toggled += ReferenceCircleToggle_Toggled;
+        ClampToGroundToggle.Toggled += ClampToGroundToggle_Toggled;
     }
 
     private void UnitsSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -71,6 +75,16 @@ public sealed partial class SettingsPage : Page
         }
 
         AppSettings.KmlShowGeofence = GeofenceToggle.IsOn;
+    }
+
+    private void ClampToGroundToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (!_initialized)
+        {
+            return;
+        }
+
+        AppSettings.KmlClampToGround = ClampToGroundToggle.IsOn;
     }
 
     private void ReferenceCircleToggle_Toggled(object sender, RoutedEventArgs e)
@@ -173,21 +187,71 @@ public sealed partial class SettingsPage : Page
 
     private static double? NullableValue(double value) => double.IsNaN(value) ? null : value;
 
-    private void MarkerColorPicker_ColorChanged(ColorPicker sender, ColorChangedEventArgs args)
+    /// <summary>
+    /// Opens the color picker in a dialog when the current color swatch is
+    /// clicked. The selection is previewed live and saved only when Done is
+    /// clicked, so Cancel leaves the stored color untouched.
+    /// </summary>
+    private async void MarkerColorButton_Click(object sender, RoutedEventArgs e)
     {
-        UpdateColorText();
-
-        if (!_initialized)
+        if (_dialogOpen)
         {
             return;
         }
 
-        AppSettings.MarkerColor = ToHex(args.NewColor);
+        _dialogOpen = true;
+        try
+        {
+            var picker = new ColorPicker
+            {
+                Color = FromHex(AppSettings.MarkerColor),
+                IsAlphaEnabled = false,
+                IsAlphaSliderVisible = false,
+                IsColorChannelTextInputVisible = true,
+                IsColorPreviewVisible = true,
+                IsColorSliderVisible = true,
+                IsHexInputVisible = true
+            };
+            picker.ColorChanged += (_, args) => UpdateColorPreview(args.NewColor);
+
+            var dialog = new ContentDialog
+            {
+                XamlRoot = XamlRoot,
+                Title = "Choose KML marker color",
+                Content = picker,
+                PrimaryButtonText = "Done",
+                CloseButtonText = "Cancel",
+                DefaultButton = ContentDialogButton.Primary
+            };
+
+            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            {
+                AppSettings.MarkerColor = ToHex(picker.Color);
+                UpdateColorPreview(picker.Color);
+            }
+            else
+            {
+                UpdateColorPreview(FromHex(AppSettings.MarkerColor));
+            }
+        }
+        catch
+        {
+            UpdateColorPreview(FromHex(AppSettings.MarkerColor));
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
     }
 
-    private void UpdateColorText()
+    private void UpdateColorPreview(Color color)
     {
-        ColorHexText.Text = $"Marker color: {ToHex(MarkerColorPicker.Color)}";
+        var hex = ToHex(color);
+        MarkerColorCircle.Fill = new SolidColorBrush(color);
+        ColorHexText.Text = $"Marker color: {hex}";
+        AutomationProperties.SetHelpText(
+            MarkerColorButton,
+            $"Current color {hex}. Activate to choose a different color.");
     }
 
     private static string ToHex(Color color) => $"#{color.R:X2}{color.G:X2}{color.B:X2}";

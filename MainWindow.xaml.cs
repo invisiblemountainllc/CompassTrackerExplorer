@@ -202,7 +202,8 @@ public sealed partial class MainWindow : Window
                 referenceCircle,
                 AppSettings.Units,
                 colorOptions,
-                colorSourceRows);
+                colorSourceRows,
+                AppSettings.KmlClampToGround);
             await File.WriteAllTextAsync(file.Path, result.Kml, new UTF8Encoding(false));
 
             var message = new StringBuilder();

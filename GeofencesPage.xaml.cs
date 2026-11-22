@@ -183,7 +183,11 @@ public sealed partial class GeofencesPage : Page
                 return;
             }
 
-            var kml = KmlExportService.CreateGeofenceKml(name, vertices, AppSettings.MarkerColor);
+            var kml = KmlExportService.CreateGeofenceKml(
+                name,
+                vertices,
+                AppSettings.MarkerColor,
+                AppSettings.KmlClampToGround);
             await File.WriteAllTextAsync(file.Path, kml, new UTF8Encoding(false));
 
             await PromptOpenGoogleEarthAsync(file.Path);

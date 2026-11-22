@@ -18,6 +18,7 @@ public static class AppSettings
     private const string MarkerColorKey = "MarkerColor";
     private const string KmlShowGeofenceKey = "KmlShowGeofence";
     private const string KmlShowReferenceCircleKey = "KmlShowReferenceCircle";
+    private const string KmlClampToGroundKey = "KmlClampToGround";
     private const string KmlAutoColorKey = "KmlAutoColor";
     private const string KmlColorFieldKey = "KmlColorField";
     private const string KmlColorBinCountKey = "KmlColorBinCount";
@@ -77,6 +78,17 @@ public static class AppSettings
     {
         get => ApplicationData.Current.LocalSettings.Values[KmlShowReferenceCircleKey] as bool? ?? false;
         set => ApplicationData.Current.LocalSettings.Values[KmlShowReferenceCircleKey] = value;
+    }
+
+    /// <summary>
+    /// When true, exported KML geometry includes
+    /// &lt;altitudeMode&gt;clampToGround&lt;/altitudeMode&gt; so it follows the
+    /// terrain. Enabled by default.
+    /// </summary>
+    public static bool KmlClampToGround
+    {
+        get => ApplicationData.Current.LocalSettings.Values[KmlClampToGroundKey] as bool? ?? true;
+        set => ApplicationData.Current.LocalSettings.Values[KmlClampToGroundKey] = value;
     }
 
     /// <summary>

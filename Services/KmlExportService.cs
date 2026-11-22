@@ -49,7 +49,8 @@ public static class KmlExportService
         ReferenceCircle? referenceCircle = null,
         DistanceUnit units = DistanceUnit.Kilometers,
         KmlColorOptions? colorOptions = null,
-        IReadOnlyList<StoredRadiosondeReading>? colorSourceRows = null)
+        IReadOnlyList<StoredRadiosondeReading>? colorSourceRows = null,
+        bool clampToGround = true)
     {
         var exported = 0;
         var skipped = 0;
@@ -169,7 +170,7 @@ public static class KmlExportService
 
             builder.AppendLine("        </ExtendedData>");
             builder.AppendLine("        <Point>");
-            builder.AppendLine("          <altitudeMode>clampToGround</altitudeMode>");
+            AppendClampToGround(builder, clampToGround);
             builder.AppendLine(
                 $"          <coordinates>{FormatNumber(row.Lon)},{FormatNumber(row.Lat)},0</coordinates>");
             builder.AppendLine("        </Point>");
@@ -188,7 +189,7 @@ public static class KmlExportService
             builder.AppendLine("        <styleUrl>#geofenceOutline</styleUrl>");
             builder.AppendLine("        <Polygon>");
             builder.AppendLine("          <tessellate>1</tessellate>");
-            builder.AppendLine("          <altitudeMode>clampToGround</altitudeMode>");
+            AppendClampToGround(builder, clampToGround);
             builder.AppendLine("          <outerBoundaryIs>");
             builder.AppendLine("            <LinearRing>");
             builder.AppendLine("              <coordinates>");
@@ -241,7 +242,7 @@ public static class KmlExportService
             builder.AppendLine("        <styleUrl>#referenceCircle</styleUrl>");
             builder.AppendLine("        <LineString>");
             builder.AppendLine("          <tessellate>1</tessellate>");
-            builder.AppendLine("          <altitudeMode>clampToGround</altitudeMode>");
+            AppendClampToGround(builder, clampToGround);
             builder.AppendLine("          <coordinates>");
 
             var circleRing = new StringBuilder();
@@ -518,7 +519,8 @@ public static class KmlExportService
     public static string CreateGeofenceKml(
         string name,
         IReadOnlyList<GeoPoint> vertices,
-        string markerColorHex)
+        string markerColorHex,
+        bool clampToGround = true)
     {
         var builder = new StringBuilder();
 
@@ -543,7 +545,7 @@ public static class KmlExportService
         builder.AppendLine("        <styleUrl>#geofenceOutline</styleUrl>");
         builder.AppendLine("        <Polygon>");
         builder.AppendLine("          <tessellate>1</tessellate>");
-        builder.AppendLine("          <altitudeMode>clampToGround</altitudeMode>");
+        AppendClampToGround(builder, clampToGround);
         builder.AppendLine("          <outerBoundaryIs>");
         builder.AppendLine("            <LinearRing>");
         builder.AppendLine("              <coordinates>");
@@ -575,6 +577,18 @@ public static class KmlExportService
         builder.AppendLine("</kml>");
 
         return builder.ToString();
+    }
+
+    /// <summary>
+    /// Writes the terrain-clamping altitude mode for a geometry when the KML
+    /// clamp-to-ground setting is enabled.
+    /// </summary>
+    private static void AppendClampToGround(StringBuilder builder, bool clampToGround)
+    {
+        if (clampToGround)
+        {
+            builder.AppendLine("          <altitudeMode>clampToGround</altitudeMode>");
+        }
     }
 
     private static void AppendGeofenceVertexStyle(StringBuilder builder, string markerColorHex)

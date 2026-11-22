@@ -18,8 +18,15 @@ public sealed partial class MainPage : Page
     /// </summary>
     private const int MaxSondeHubLimit = 200;
 
+    private enum CsvImportMode
+    {
+        Append,
+        Overwrite
+    }
+
     private readonly DatePartsInput _fromDate;
     private readonly DatePartsInput _toDate;
+    private bool _dialogOpen;
 
     public MainPage()
     {
@@ -73,11 +80,50 @@ public sealed partial class MainPage : Page
                 return;
             }
 
-            await App.Database.AddRadiosondeReadingsAsync(parsed.Readings);
+            var fileName = Path.GetFileName(file.Path);
+            var mode = await PromptImportModeAsync(fileName, parsed.Readings.Count);
+            if (mode is null)
+            {
+                return;
+            }
+
+            RadiosondeMergeResult? merge = null;
+            if (mode == CsvImportMode.Overwrite)
+            {
+                await App.Database.ReplaceRadiosondeReadingsAsync(parsed.Readings);
+            }
+            else
+            {
+                // Append resolves duplicate radiosonde IDs before writing: the
+                // most recent Received time wins, Recovery=true breaks ties, and
+                // an existing row wins when both are recovered.
+                merge = await App.Database.MergeRadiosondeReadingsAsync(parsed.Readings);
+            }
+
             await RefreshTotalAsync();
 
-            var message =
-                $"Imported {parsed.Readings.Count:N0} rows from {Path.GetFileName(file.Path)}.";
+            static string Count(int value, string singular, string plural) =>
+                $"{value:N0} {(value == 1 ? singular : plural)}";
+
+            var message = mode == CsvImportMode.Overwrite
+                ? $"Replaced the main database with {Count(parsed.Readings.Count, "row", "rows")} from {fileName}."
+                : $"{Count(merge!.Added, "new unique entry added", "new unique entries added")} from {fileName}.";
+            if (merge is { } summary)
+            {
+                var details = new List<string>();
+                if (summary.Updated > 0)
+                {
+                    details.Add($"{Count(summary.Updated, "existing entry updated", "existing entries updated")} with newer data");
+                }
+                if (summary.Unchanged > 0)
+                {
+                    details.Add(Count(summary.Unchanged, "duplicate or older entry skipped", "duplicate or older entries skipped"));
+                }
+                if (details.Count > 0)
+                {
+                    message += $" {string.Join(", ", details)}.";
+                }
+            }
             if (parsed.SkippedRows > 0)
             {
                 message += $" Skipped {parsed.SkippedRows:N0} invalid rows. {string.Join(" ", parsed.Errors.Take(3))}";
@@ -391,6 +437,63 @@ public sealed partial class MainPage : Page
     /// </summary>
     private static string FormatReceivedTime(DateTimeOffset value) =>
         value.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.CurrentCulture);
+
+    /// <summary>
+    /// Asks how the CSV should be written to the main database. Returns null
+    /// when the user cancels, so no changes are made in that case.
+    /// </summary>
+    private async Task<CsvImportMode?> PromptImportModeAsync(string fileName, int rowCount)
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "Import CSV into the main database",
+            Content = new TextBlock
+            {
+                Text =
+                    $"How should {rowCount:N0} row(s) from \"{fileName}\" be imported into the main database?\n\n" +
+                    "Append adds new radiosonde IDs. If an ID already exists, the row with the most recent " +
+                    "Received time is kept and the older one is removed. When the Received times are the same, " +
+                    "Recovery = true wins; if both rows are recovered, the existing database row is kept.\n\n" +
+                    "Overwrite deletes all existing rows in the main database and replaces them with the rows " +
+                    "from this file. An overwrite cannot be undone!",
+                TextWrapping = TextWrapping.Wrap
+            },
+            PrimaryButtonText = "Append",
+            SecondaryButtonText = "Overwrite",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary
+        };
+
+        return await ShowDialogAsync(dialog) switch
+        {
+            ContentDialogResult.Primary => CsvImportMode.Append,
+            ContentDialogResult.Secondary => CsvImportMode.Overwrite,
+            _ => null
+        };
+    }
+
+    private async Task<ContentDialogResult> ShowDialogAsync(ContentDialog dialog)
+    {
+        if (_dialogOpen)
+        {
+            return ContentDialogResult.None;
+        }
+
+        _dialogOpen = true;
+        try
+        {
+            return await dialog.ShowAsync();
+        }
+        catch
+        {
+            return ContentDialogResult.None;
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
+    }
 
     private void SetImportBusy(bool busy)
     {

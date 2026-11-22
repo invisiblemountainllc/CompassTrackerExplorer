@@ -109,29 +109,47 @@
                 BorderThickness="1"
                 CornerRadius="8">
                 <StackPanel Spacing="12">
-                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="KML marker color" />
+                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="KML file settings" />
                     <TextBlock
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         Style="{StaticResource BodyTextBlockStyle}"
-                        Text="Filtered rows are exported to KML as small round markers in this color."
+                        Text="Choose the marker color and how exported geometry sits on the ground."
                         TextWrapping="Wrap" />
 
-                    <ColorPicker
-                        x:Name="MarkerColorPicker"
-                        AutomationProperties.AutomationId="MarkerColorPicker"
-                        AutomationProperties.Name="KML marker color"
-                        ColorChanged="MarkerColorPicker_ColorChanged"
-                        IsAlphaEnabled="False"
-                        IsAlphaSliderVisible="False"
-                        IsColorChannelTextInputVisible="True"
-                        IsColorPreviewVisible="True"
-                        IsColorSliderVisible="True"
-                        IsHexInputVisible="True" />
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Button
+                            x:Name="MarkerColorButton"
+                            Width="44"
+                            Height="44"
+                            AutomationProperties.AutomationId="MarkerColorButton"
+                            AutomationProperties.Name="Choose KML marker color"
+                            Click="MarkerColorButton_Click"
+                            CornerRadius="22"
+                            Padding="0">
+                            <Ellipse
+                                x:Name="MarkerColorCircle"
+                                Width="28"
+                                Height="28"
+                                Fill="{ThemeResource AccentFillColorDefaultBrush}"
+                                Stroke="{ThemeResource ControlStrongStrokeColorDefaultBrush}"
+                                StrokeThickness="1" />
+                        </Button>
+                        <TextBlock
+                            x:Name="ColorHexText"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource BodyTextBlockStyle}"
+                            VerticalAlignment="Center" />
+                    </StackPanel>
 
+                    <ToggleSwitch
+                        x:Name="ClampToGroundToggle"
+                        AutomationProperties.AutomationId="KmlClampToGround"
+                        Header="Clamp to ground" />
                     <TextBlock
-                        x:Name="ColorHexText"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        Style="{StaticResource CaptionTextBlockStyle}" />
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="Writes &lt;altitudeMode&gt;clampToGround&lt;/altitudeMode&gt; into the KML so markers and overlays follow the terrain."
+                        TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 
