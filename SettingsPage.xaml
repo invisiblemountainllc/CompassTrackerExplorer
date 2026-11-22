@@ -252,7 +252,7 @@
                     <TextBlock
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         Style="{StaticResource BodyTextBlockStyle}"
-                        Text="Save every setting to a CSV file, or restore them from a file exported by this app."
+                        Text="Save every setting to a CSV file, or restore them from a file exported by this app. Distances and altitudes are written in the currently selected units."
                         TextWrapping="Wrap" />
 
                     <StackPanel Orientation="Horizontal" Spacing="12">

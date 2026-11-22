@@ -27,10 +27,19 @@ public sealed record SettingsApplyResult(
 /// <summary>
 /// Exports all persisted app settings to a two-column CSV and restores them
 /// by name. The first row records the software version that wrote the file.
+/// Distances and altitudes are written in the unit selected at export time;
+/// their names include that unit so an import does not depend on the current
+/// <see cref="AppSettings.Units"/> setting or on row order in the file.
 /// </summary>
 public static class SettingsCsvService
 {
     public const string VersionSettingName = "Software version";
+
+    private const string ReferenceAltitudeMetersName = "ReferenceAltitudeMeters";
+    private const string ReferenceRadiusMilesName = "ReferenceRadiusMiles";
+    private const string ReferenceRadiusKilometersName = "ReferenceRadiusKilometers";
+    private const string SondeHubDistanceMilesName = "SondeHubDistanceMiles";
+    private const string SondeHubDistanceKilometersName = "SondeHubDistanceKilometers";
 
     /// <summary>
     /// Builds a CSV whose first row is "Software version,&lt;version&gt;" followed
@@ -127,32 +136,49 @@ public static class SettingsCsvService
         return new SettingsApplyResult(applied, skipped, errors);
     }
 
-    private static (string Name, string Value)[] GetSettings() =>
-    [
-        (nameof(AppSettings.Units), AppSettings.Units.ToString()),
-        (nameof(AppSettings.MarkerColor), AppSettings.MarkerColor),
-        (nameof(AppSettings.KmlShowGeofence), AppSettings.KmlShowGeofence.ToString()),
-        (nameof(AppSettings.KmlShowReferenceCircle), AppSettings.KmlShowReferenceCircle.ToString()),
-        (nameof(AppSettings.KmlClampToGround), AppSettings.KmlClampToGround.ToString()),
-        (nameof(AppSettings.KmlAutoColor), AppSettings.KmlAutoColor.ToString()),
-        (nameof(AppSettings.KmlColorField), AppSettings.KmlColorField.ToString()),
-        (nameof(AppSettings.KmlColorBinCount), AppSettings.KmlColorBinCount.ToString(CultureInfo.InvariantCulture)),
-        (nameof(AppSettings.KmlMarkerScale), AppSettings.KmlMarkerScale.ToString(CultureInfo.InvariantCulture)),
-        (nameof(AppSettings.KmlMarkerIcon), AppSettings.KmlMarkerIcon.ToString()),
-        (nameof(AppSettings.ReferenceLatitude), FormatDouble(AppSettings.ReferenceLatitude)),
-        (nameof(AppSettings.ReferenceLongitude), FormatDouble(AppSettings.ReferenceLongitude)),
-        (nameof(AppSettings.ReferenceAltitudeFeet), FormatDouble(AppSettings.ReferenceAltitudeFeet)),
-        (nameof(AppSettings.ReferenceRadiusMeters), FormatDouble(AppSettings.ReferenceRadiusMeters)),
-        (nameof(AppSettings.AlternateReferenceLatitude), FormatDouble(AppSettings.AlternateReferenceLatitude)),
-        (nameof(AppSettings.AlternateReferenceLongitude), FormatDouble(AppSettings.AlternateReferenceLongitude)),
-        (nameof(AppSettings.UseAlternateReference), AppSettings.UseAlternateReference.ToString()),
-        (nameof(AppSettings.SondeHubLatitude), FormatDouble(AppSettings.SondeHubLatitude)),
-        (nameof(AppSettings.SondeHubLongitude), FormatDouble(AppSettings.SondeHubLongitude)),
-        (nameof(AppSettings.SondeHubDistanceMeters), FormatDouble(AppSettings.SondeHubDistanceMeters)),
-        (nameof(AppSettings.SondeHubLimit), FormatInt(AppSettings.SondeHubLimit)),
-        (nameof(AppSettings.SondeHubFrom), FormatDate(AppSettings.SondeHubFrom)),
-        (nameof(AppSettings.SondeHubTo), FormatDate(AppSettings.SondeHubTo))
-    ];
+    private static (string Name, string Value)[] GetSettings()
+    {
+        var units = AppSettings.Units;
+        var altitudeName = units == DistanceUnit.Miles
+            ? nameof(AppSettings.ReferenceAltitudeFeet)
+            : ReferenceAltitudeMetersName;
+        var radiusName = units == DistanceUnit.Miles
+            ? ReferenceRadiusMilesName
+            : ReferenceRadiusKilometersName;
+        var sondeHubDistanceName = units == DistanceUnit.Miles
+            ? SondeHubDistanceMilesName
+            : SondeHubDistanceKilometersName;
+
+        return
+        [
+            (nameof(AppSettings.Units), units.ToString()),
+            (nameof(AppSettings.MarkerColor), AppSettings.MarkerColor),
+            (nameof(AppSettings.KmlShowGeofence), AppSettings.KmlShowGeofence.ToString()),
+            (nameof(AppSettings.KmlShowReferenceCircle), AppSettings.KmlShowReferenceCircle.ToString()),
+            (nameof(AppSettings.KmlClampToGround), AppSettings.KmlClampToGround.ToString()),
+            (nameof(AppSettings.KmlAutoColor), AppSettings.KmlAutoColor.ToString()),
+            (nameof(AppSettings.KmlColorField), AppSettings.KmlColorField.ToString()),
+            (nameof(AppSettings.KmlColorBinCount), AppSettings.KmlColorBinCount.ToString(CultureInfo.InvariantCulture)),
+            (nameof(AppSettings.KmlMarkerScale), AppSettings.KmlMarkerScale.ToString(CultureInfo.InvariantCulture)),
+            (nameof(AppSettings.KmlMarkerIcon), AppSettings.KmlMarkerIcon.ToString()),
+            (nameof(AppSettings.ReferenceLatitude), FormatDouble(AppSettings.ReferenceLatitude)),
+            (nameof(AppSettings.ReferenceLongitude), FormatDouble(AppSettings.ReferenceLongitude)),
+            (altitudeName, FormatConvertedDouble(
+                AppSettings.ReferenceAltitudeFeet, feet => AppSettings.FromFeet(feet, units))),
+            (radiusName, FormatConvertedDouble(
+                AppSettings.ReferenceRadiusMeters, meters => AppSettings.FromReferenceMeters(meters, units))),
+            (nameof(AppSettings.AlternateReferenceLatitude), FormatDouble(AppSettings.AlternateReferenceLatitude)),
+            (nameof(AppSettings.AlternateReferenceLongitude), FormatDouble(AppSettings.AlternateReferenceLongitude)),
+            (nameof(AppSettings.UseAlternateReference), AppSettings.UseAlternateReference.ToString()),
+            (nameof(AppSettings.SondeHubLatitude), FormatDouble(AppSettings.SondeHubLatitude)),
+            (nameof(AppSettings.SondeHubLongitude), FormatDouble(AppSettings.SondeHubLongitude)),
+            (sondeHubDistanceName, FormatConvertedDouble(
+                AppSettings.SondeHubDistanceMeters, meters => AppSettings.FromMeters(meters, units))),
+            (nameof(AppSettings.SondeHubLimit), FormatInt(AppSettings.SondeHubLimit)),
+            (nameof(AppSettings.SondeHubFrom), FormatDate(AppSettings.SondeHubFrom)),
+            (nameof(AppSettings.SondeHubTo), FormatDate(AppSettings.SondeHubTo))
+        ];
+    }
 
     private static bool TryApplySetting(string name, string value)
     {
@@ -202,8 +228,27 @@ public static class SettingsCsvService
             case nameof(AppSettings.ReferenceAltitudeFeet):
                 return TryParseNullableDouble(value, out var refAlt) && Assign(() => AppSettings.ReferenceAltitudeFeet = refAlt);
 
+            case ReferenceAltitudeMetersName:
+                return TryParseNullableDouble(value, out var refAltMeters) &&
+                    Assign(() => AppSettings.ReferenceAltitudeFeet = refAltMeters is { } meters
+                        ? AppSettings.ToFeet(meters, DistanceUnit.Kilometers)
+                        : null);
+
+            // Legacy exports stored the canonical meters value under this name.
             case nameof(AppSettings.ReferenceRadiusMeters):
                 return TryParseNullableDouble(value, out var refRadius) && Assign(() => AppSettings.ReferenceRadiusMeters = refRadius);
+
+            case ReferenceRadiusMilesName:
+                return TryParseNullableDouble(value, out var refRadiusMiles) &&
+                    Assign(() => AppSettings.ReferenceRadiusMeters = refRadiusMiles is { } miles
+                        ? AppSettings.ToReferenceMeters(miles, DistanceUnit.Miles)
+                        : null);
+
+            case ReferenceRadiusKilometersName:
+                return TryParseNullableDouble(value, out var refRadiusKilometers) &&
+                    Assign(() => AppSettings.ReferenceRadiusMeters = refRadiusKilometers is { } km
+                        ? AppSettings.ToReferenceMeters(km, DistanceUnit.Kilometers)
+                        : null);
 
             case nameof(AppSettings.AlternateReferenceLatitude):
                 return TryParseNullableDouble(value, out var altLat) && Assign(() => AppSettings.AlternateReferenceLatitude = altLat);
@@ -220,8 +265,21 @@ public static class SettingsCsvService
             case nameof(AppSettings.SondeHubLongitude):
                 return TryParseNullableDouble(value, out var hubLon) && Assign(() => AppSettings.SondeHubLongitude = hubLon);
 
+            // Legacy exports stored the canonical meters value under this name.
             case nameof(AppSettings.SondeHubDistanceMeters):
                 return TryParseNullableDouble(value, out var hubDistance) && Assign(() => AppSettings.SondeHubDistanceMeters = hubDistance);
+
+            case SondeHubDistanceMilesName:
+                return TryParseNullableDouble(value, out var hubDistanceMiles) &&
+                    Assign(() => AppSettings.SondeHubDistanceMeters = hubDistanceMiles is { } miles
+                        ? AppSettings.ToMeters(miles, DistanceUnit.Miles)
+                        : null);
+
+            case SondeHubDistanceKilometersName:
+                return TryParseNullableDouble(value, out var hubDistanceKilometers) &&
+                    Assign(() => AppSettings.SondeHubDistanceMeters = hubDistanceKilometers is { } km
+                        ? AppSettings.ToMeters(km, DistanceUnit.Kilometers)
+                        : null);
 
             case nameof(AppSettings.SondeHubLimit):
                 return TryParseNullableInt(value, out var hubLimit) && Assign(() => AppSettings.SondeHubLimit = hubLimit);
@@ -309,6 +367,11 @@ public static class SettingsCsvService
 
     private static string FormatDouble(double? value) =>
         value?.ToString("R", CultureInfo.InvariantCulture) ?? string.Empty;
+
+    private static string FormatConvertedDouble(double? value, Func<double, double> convert) =>
+        // Ten decimal places is far finer than any setting entered in the UI,
+        // and avoids noise such as 100.00000000000001 from meter conversions.
+        value is { } number ? FormatDouble(Math.Round(convert(number), 10)) : string.Empty;
 
     private static string FormatInt(int? value) =>
         value?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;

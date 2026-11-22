@@ -332,10 +332,22 @@ public static class AppSettings
     public static double ToReferenceMeters(double value) => ToMeters(value);
 
     /// <summary>
+    /// Converts a reference radius typed in the given unit into meters. This
+    /// overload is independent of the current <see cref="Units"/> setting so a
+    /// value written with an explicit unit can be read back in any unit context.
+    /// </summary>
+    public static double ToReferenceMeters(double value, DistanceUnit units) => ToMeters(value, units);
+
+    /// <summary>
     /// Converts a stored reference radius in meters into the user's unit
     /// (miles or kilometers).
     /// </summary>
     public static double FromReferenceMeters(double meters) => FromMeters(meters);
+
+    /// <summary>
+    /// Converts a stored reference radius in meters into the given unit.
+    /// </summary>
+    public static double FromReferenceMeters(double meters, DistanceUnit units) => FromMeters(meters, units);
 
     public static double ToKilometers(double value) =>
         Units == DistanceUnit.Miles ? value * 1.609344 : value;
@@ -347,24 +359,47 @@ public static class AppSettings
     /// Converts a distance typed in the user's unit (miles or kilometers) into
     /// meters, the unit the SondeHub query expects.
     /// </summary>
-    public static double ToMeters(double value) => ToKilometers(value) * 1000;
+    public static double ToMeters(double value) => ToMeters(value, Units);
+
+    /// <summary>
+    /// Converts a distance typed in the given unit into meters.
+    /// </summary>
+    public static double ToMeters(double value, DistanceUnit units) =>
+        units == DistanceUnit.Miles ? value * 1609.344 : value * 1000.0;
 
     /// <summary>
     /// Converts a distance in meters into the user's unit (miles or kilometers).
     /// </summary>
-    public static double FromMeters(double meters) => FromKilometers(meters / 1000);
+    public static double FromMeters(double meters) => FromMeters(meters, Units);
+
+    /// <summary>
+    /// Converts a distance in meters into the given unit.
+    /// </summary>
+    public static double FromMeters(double meters, DistanceUnit units) =>
+        units == DistanceUnit.Miles ? meters / 1609.344 : meters / 1000.0;
 
     /// <summary>
     /// Converts a stored feet value into the altitude unit shown to the user.
     /// </summary>
-    public static double FromFeet(double feet) =>
-        Units == DistanceUnit.Miles ? feet : feet * 0.3048;
+    public static double FromFeet(double feet) => FromFeet(feet, Units);
+
+    /// <summary>
+    /// Converts a stored feet value into the altitude unit for the given distance unit:
+    /// feet when using miles, meters when using kilometers.
+    /// </summary>
+    public static double FromFeet(double feet, DistanceUnit units) =>
+        units == DistanceUnit.Miles ? feet : feet * 0.3048;
 
     /// <summary>
     /// Converts an altitude typed by the user into the feet stored in the database.
     /// </summary>
-    public static double ToFeet(double value) =>
-        Units == DistanceUnit.Miles ? value : value / 0.3048;
+    public static double ToFeet(double value) => ToFeet(value, Units);
+
+    /// <summary>
+    /// Converts an altitude in the given unit into the stored feet value.
+    /// </summary>
+    public static double ToFeet(double value, DistanceUnit units) =>
+        units == DistanceUnit.Miles ? value : value / 0.3048;
 
     private static double? GetDouble(string key) =>
         ApplicationData.Current.LocalSettings.Values[key] as double?;
