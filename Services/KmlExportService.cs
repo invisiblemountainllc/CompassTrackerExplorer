@@ -171,8 +171,17 @@ public static class KmlExportService
             builder.AppendLine("        </ExtendedData>");
             builder.AppendLine("        <Point>");
             AppendClampToGround(builder, clampToGround);
+            // When clamp-to-ground is off, plot the last observed position
+            // instead of the predicted landing point. Fall back to predicted
+            // values when LOS coordinates are unavailable.
+            var useLos = !clampToGround && row.LosLat is not null && row.LosLon is not null;
+            var pointLat = useLos ? row.LosLat : row.Lat;
+            var pointLon = useLos ? row.LosLon : row.Lon;
+            var pointAlt = useLos ? row.LosAlt : row.Alt;
+            // KML coordinates always use meters for altitude, regardless of the
+            // units displayed in ExtendedData. Stored altitudes are in feet.
             builder.AppendLine(
-                $"          <coordinates>{FormatNumber(row.Lon)},{FormatNumber(row.Lat)},0</coordinates>");
+                $"          <coordinates>{FormatNumber(pointLon)},{FormatNumber(pointLat)},{FormatAltitudeMeters(pointAlt)}</coordinates>");
             builder.AppendLine("        </Point>");
             builder.AppendLine("      </Placemark>");
             exported++;
@@ -666,6 +675,13 @@ public static class KmlExportService
         FormatOneDecimal(feet is { } value && units == DistanceUnit.Kilometers
             ? value * 0.3048
             : feet);
+
+    /// <summary>
+    /// KML coordinates always require meters. Stored altitudes are in feet, so
+    /// convert them even when the user has selected Imperial units.
+    /// </summary>
+    private static string FormatAltitudeMeters(double? feet) =>
+        FormatOneDecimal(feet is { } value ? value * 0.3048 : 0);
 
     private static string FormatBoolean(bool? value) =>
         value is null ? string.Empty : value.Value ? "true" : "false";
