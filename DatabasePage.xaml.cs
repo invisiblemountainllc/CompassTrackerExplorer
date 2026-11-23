@@ -730,7 +730,8 @@ public sealed partial class DatabasePage : Page
 
     /// <summary>
     /// Finds the smallest circle around the requested number of rows in the
-    /// current view (filtered or not) and saves it as a KML overlay.
+    /// current view, optionally flags only the enclosed rows as favorites,
+    /// and saves the view plus circle as a KML overlay.
     /// </summary>
     private async void HotSpot_Click(object sender, RoutedEventArgs e)
     {
@@ -780,6 +781,37 @@ public sealed partial class DatabasePage : Page
                 return;
             }
 
+            var enclosedRowCount = circle.EnclosedIndices.Count;
+            var favoriteDialog = new ContentDialog
+            {
+                XamlRoot = XamlRoot,
+                Title = "Flag hot-spot rows as favorites?",
+                Content = new TextBlock
+                {
+                    Text = $"Set {enclosedRowCount:N0} row{(enclosedRowCount == 1 ? string.Empty : "s")} " +
+                           "inside the hot-spot circle as favorites? Choose No to leave favorites unchanged.",
+                    TextWrapping = TextWrapping.Wrap
+                },
+                PrimaryButtonText = "Yes",
+                CloseButtonText = "No",
+                DefaultButton = ContentDialogButton.Close
+            };
+
+            var flagFavorites = await favoriteDialog.ShowAsync() == ContentDialogResult.Primary;
+            var favoritedCount = 0;
+            if (flagFavorites)
+            {
+                var ids = circle.EnclosedIndices
+                    .Where(index => index >= 0 && index < sourceRows.Count)
+                    .Select(index => sourceRows[index].Id)
+                    .ToList();
+                if (ids.Count > 0)
+                {
+                    favoritedCount = await App.Database.SetRadiosondeFavoritesAsync(ids);
+                    await ReloadRowsAsync();
+                }
+            }
+
             var picker = new FileSavePicker(XamlRoot.ContentIslandEnvironment.AppWindowId)
             {
                 Title = $"Export {pointCount}-point hot spot to KML",
@@ -811,11 +843,14 @@ public sealed partial class DatabasePage : Page
             var radius = AppSettings.Units == DistanceUnit.Miles
                 ? $"{circle.RadiusMeters / 1609.344:0.##} mi"
                 : $"{circle.RadiusMeters / 1000.0:0.##} km";
-            ShowStatus(
-                InfoBarSeverity.Success,
-                "Hot spot exported",
-                $"Wrote a {radius} radius circle around {circle.EnclosedPoints.Count:N0} " +
-                $"point(s) to {Path.GetFileName(file.Path)}.");
+            var message = $"Wrote a {radius} radius circle around {circle.EnclosedPoints.Count:N0} " +
+                          $"point(s) to {Path.GetFileName(file.Path)}.";
+            if (flagFavorites)
+            {
+                message += $" Flagged {favoritedCount:N0} row{(favoritedCount == 1 ? string.Empty : "s")} as favorites.";
+            }
+
+            ShowStatus(InfoBarSeverity.Success, "Hot spot exported", message);
         }
         catch (Exception ex)
         {
