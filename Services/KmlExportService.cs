@@ -38,7 +38,8 @@ public static class KmlExportService
     private sealed record KmlColorPalette(
         KmlColorField Field,
         IReadOnlyList<string> Colors,
-        IReadOnlyList<double> UpperBounds);
+        IReadOnlyList<double> UpperBounds,
+        IReadOnlyDictionary<string, int>? CategoryBins = null);
 
     public static KmlExportResult CreateKml(
         IReadOnlyList<StoredRadiosondeReading> rows,
@@ -56,7 +57,14 @@ public static class KmlExportService
     {
         var exported = 0;
         var skipped = 0;
-        var palette = BuildColorPalette(colorOptions, colorSourceRows ?? rows, markerColorHex);
+
+        // Numeric fields derive their thresholds from the rows currently on
+        // screen. RecoveredBy is categorical, so every exported row must be
+        // considered to give each name in the filtered database a color.
+        var paletteSourceRows = colorOptions?.Field == KmlColorField.RecoveredBy
+            ? rows
+            : colorSourceRows ?? rows;
+        var palette = BuildColorPalette(colorOptions, paletteSourceRows, markerColorHex);
 
         var geofence = spatial as GeofenceFilter;
         var drawGeofence = includeGeofence && geofence is { Vertices.Count: >= 3 };
@@ -251,13 +259,44 @@ public static class KmlExportService
             return null;
         }
 
-        var recoveryField = options.Field == KmlColorField.Recovery;
-        var binCount = recoveryField
+        var twoColorField = options.Field.UsesTwoColors();
+        var binCount = twoColorField
             ? AppSettings.MinKmlColorBinCount
             : Math.Clamp(
                 options.BinCount,
                 AppSettings.MinKmlColorBinCount,
                 AppSettings.MaxKmlColorBinCount);
+
+        var colors = new List<string>(binCount);
+        for (var i = 0; i < binCount; i++)
+        {
+            // The first style is the exact base color from Settings. Later
+            // styles are evenly spaced hue shifts of that color.
+            colors.Add(i == 0 ? markerColorHex : ShiftHue(markerColorHex, i * 360.0 / binCount));
+        }
+
+        if (options.Field == KmlColorField.RecoveredBy)
+        {
+            // Blank RecoveredBy values stay in bin zero (the base color). Each
+            // distinct name gets its own bin until the configured styles run
+            // out; further names then reuse the available colors round-robin.
+            var names = sourceRows
+                .Select(row => row.RecoveredBy)
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Select(name => name!.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var binsPerName = Math.Max(1, binCount - 1);
+            var categoryBins = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < names.Count; i++)
+            {
+                categoryBins[names[i]] = 1 + i % binsPerName;
+            }
+
+            return new KmlColorPalette(options.Field, colors, [], categoryBins);
+        }
 
         var values = sourceRows
             .Select(row => ColorValue(row, options.Field))
@@ -266,10 +305,10 @@ public static class KmlExportService
             .ToList();
 
         var upperBounds = new List<double>();
-        if (recoveryField)
+        if (twoColorField)
         {
             // A fixed split keeps the two styles distinct even when every
-            // source row has the same recovery state, which would otherwise
+            // source row has the same boolean state, which would otherwise
             // produce no upper bound at all.
             upperBounds.Add(0.5);
         }
@@ -286,19 +325,24 @@ public static class KmlExportService
             }
         }
 
-        var colors = new List<string>(binCount);
-        for (var i = 0; i < binCount; i++)
-        {
-            // The first style is the exact base color from Settings. Later
-            // styles are evenly spaced hue shifts of that color.
-            colors.Add(i == 0 ? markerColorHex : ShiftHue(markerColorHex, i * 360.0 / binCount));
-        }
-
         return new KmlColorPalette(options.Field, colors, upperBounds);
     }
 
     private static int ColorBinIndex(KmlColorPalette palette, StoredRadiosondeReading row)
     {
+        if (palette.CategoryBins is { } categoryBins)
+        {
+            var name = row.RecoveredBy;
+            if (!string.IsNullOrWhiteSpace(name) &&
+                categoryBins.TryGetValue(name.Trim(), out var categoryBin))
+            {
+                return categoryBin;
+            }
+
+            // No entry in RecoveredBy means the base color from Settings.
+            return 0;
+        }
+
         var value = ColorValue(row, palette.Field);
         if (value is null)
         {
@@ -332,6 +376,9 @@ public static class KmlExportService
             // Null means the recovery state is unknown; treat it as not
             // recovered so recovered sondes are the only ones in the second bin.
             KmlColorField.Recovery => row.Recovery == true ? 1.0 : 0.0,
+            KmlColorField.Favorites => row.Favorites ? 1.0 : 0.0,
+            // RecoveredBy is assigned by distinct-value buckets in BuildColorPalette.
+            KmlColorField.RecoveredBy => null,
             _ => null
         };
 

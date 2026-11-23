@@ -235,10 +235,17 @@ public sealed partial class MainWindow : Window
             if (colorOptions.AutoColor)
             {
                 message.AppendLine();
-                if (colorOptions.Field == KmlColorField.Recovery)
+                if (colorOptions.Field.UsesTwoColors())
                 {
-                    message.Append("Marker colors are binned by Recovery into 2 styles: " +
-                        "not-recovered sondes use the base color, recovered sondes use a second color.");
+                    var isFavorites = colorOptions.Field == KmlColorField.Favorites;
+                    message.Append($"Marker colors are binned by {DescribeKmlColorField(colorOptions.Field)} into 2 styles: " +
+                        $"{(isFavorites ? "non-favorite" : "not-recovered")} rows use the base color, " +
+                        $"{(isFavorites ? "favorite" : "recovered")} rows use a second color.");
+                }
+                else if (colorOptions.Field == KmlColorField.RecoveredBy)
+                {
+                    message.Append($"Marker colors are binned by RecoveredBy into up to {colorOptions.BinCount} styles; " +
+                        "rows without a RecoveredBy entry use the base color.");
                 }
                 else
                 {
@@ -343,6 +350,8 @@ public sealed partial class MainWindow : Window
             KmlColorField.Alt => "Alt",
             KmlColorField.Agl => "AGL",
             KmlColorField.Recovery => "Recovery",
+            KmlColorField.Favorites => "Favorites",
+            KmlColorField.RecoveredBy => "RecoveredBy",
             _ => field.ToString()
         };
 

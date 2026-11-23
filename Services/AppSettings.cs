@@ -170,11 +170,11 @@ public static class AppSettings
     }
 
     /// <summary>
-    /// Bin count to use for the selected color field. Recovery is a two-state
-    /// field (recovered or not), so it always uses exactly two color styles.
+    /// Bin count to use for the selected color field. Recovery and Favorites
+    /// are two-state fields, so they always use exactly two color styles.
     /// </summary>
     public static int EffectiveKmlColorBinCount =>
-        KmlColorField == KmlColorField.Recovery ? MinKmlColorBinCount : KmlColorBinCount;
+        KmlColorField.UsesTwoColors() ? MinKmlColorBinCount : KmlColorBinCount;
 
     /// <summary>
     /// User reference position in WGS 84 decimal degrees. Latitude/longitude and

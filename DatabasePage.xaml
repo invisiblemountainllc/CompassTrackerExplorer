@@ -484,7 +484,7 @@
 
                             <ComboBox
                                 x:Name="KmlColorFieldCombo"
-                                Width="124"
+                                Width="140"
                                 AutomationProperties.AutomationId="KmlColorField"
                                 AutomationProperties.Name="KML color field"
                                 Header="KML color field"
@@ -495,6 +495,8 @@
                                 <x:String>Alt</x:String>
                                 <x:String>AGL</x:String>
                                 <x:String>Recovery</x:String>
+                                <x:String>Favorites</x:String>
+                                <x:String>RecoveredBy</x:String>
                             </ComboBox>
 
                             <ComboBox

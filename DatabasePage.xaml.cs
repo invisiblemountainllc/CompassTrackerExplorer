@@ -888,14 +888,14 @@ public sealed partial class DatabasePage : Page
     }
 
     /// <summary>
-    /// Recovery is a two-state field, so only the two-bin option is available
-    /// while it is selected. Switching to another field re-enables all counts.
+    /// Recovery and Favorites are two-state fields, so only the two-bin option
+    /// is available while either is selected. Switching to another field
+    /// re-enables all counts, including for RecoveredBy.
     /// </summary>
     private void UpdateKmlBinOptions()
     {
-        var recoverySelected = KmlColorFieldCombo.SelectedIndex == (int)KmlColorField.Recovery;
-
-        var desiredIndex = recoverySelected
+        var twoColorFieldSelected = SelectedKmlColorField().UsesTwoColors();
+        var desiredIndex = twoColorFieldSelected
             ? 0
             : AppSettings.KmlColorBinCount - AppSettings.MinKmlColorBinCount;
 
@@ -908,15 +908,20 @@ public sealed partial class DatabasePage : Page
         {
             if (KmlColorBinsCombo.Items[i] is ComboBoxItem item)
             {
-                item.IsEnabled = !recoverySelected;
+                item.IsEnabled = !twoColorFieldSelected;
             }
         }
     }
 
+    private KmlColorField SelectedKmlColorField() =>
+        KmlColorFieldCombo.SelectedIndex >= 0
+            ? (KmlColorField)KmlColorFieldCombo.SelectedIndex
+            : AppSettings.KmlColorField;
+
     private void KmlColorBinsCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_initialized &&
-            KmlColorFieldCombo.SelectedIndex != (int)KmlColorField.Recovery &&
+            !SelectedKmlColorField().UsesTwoColors() &&
             KmlColorBinsCombo.SelectedIndex >= 0)
         {
             AppSettings.KmlColorBinCount =
