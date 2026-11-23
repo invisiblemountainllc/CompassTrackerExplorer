@@ -1,9 +1,12 @@
 using System.Globalization;
+using System.IO;
+using System.Text;
 using CompassTrackerExplorer.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.Windows.Storage.Pickers;
 
 namespace CompassTrackerExplorer;
 
@@ -23,6 +26,7 @@ public sealed partial class DatabasePage : Page
     private IReadOnlyList<StoredRadiosondeReading> _displayRows = [];
     private bool _referenceWarningShown;
     private bool _rowActionInProgress;
+    private bool _hotSpotInProgress;
     private List<long>? _selectionBeforeRightClick;
     private bool _favoritesHeaderFilterActive;
     private bool _markDeleteHeaderFilterActive;
@@ -722,6 +726,105 @@ public sealed partial class DatabasePage : Page
         UpdateFilterSummary(null);
         UpdateSortHeaders();
         await LoadAsync(null);
+    }
+
+    /// <summary>
+    /// Finds the smallest circle around the requested number of rows in the
+    /// current view (filtered or not) and saves it as a KML overlay.
+    /// </summary>
+    private async void HotSpot_Click(object sender, RoutedEventArgs e)
+    {
+        if (_hotSpotInProgress)
+        {
+            return;
+        }
+
+        var requested = HotSpotPointCountBox.Value;
+        if (!double.IsFinite(requested) || requested < 3 || Math.Abs(requested - Math.Round(requested)) > 0.000001)
+        {
+            ShowStatus(InfoBarSeverity.Warning, "Check point count", "Enter a whole number of at least 3 points.");
+            return;
+        }
+
+        var pointCount = (int)Math.Round(requested);
+        var sourceRows = _displayRows
+            .Where(row => row.Lat is { } lat && row.Lon is { } lon &&
+                          lat is >= -90 and <= 90 && lon is >= -180 and <= 180)
+            .ToList();
+        var points = sourceRows
+            .Select(row => new HotSpotPoint(row.Lat!.Value, row.Lon!.Value))
+            .ToList();
+
+        if (points.Count < pointCount)
+        {
+            ShowStatus(
+                InfoBarSeverity.Warning,
+                "Not enough positions",
+                $"The view has {points.Count:N0} row(s) with a predicted landing position; " +
+                $"{pointCount:N0} are needed for this hot spot.");
+            return;
+        }
+
+        _hotSpotInProgress = true;
+        try
+        {
+            ShowStatus(InfoBarSeverity.Informational, "Finding hot spot", $"Searching {points.Count:N0} positions...");
+
+            // The solver is O(n^3) in the worst case, so keep it off the UI thread.
+            var circle = await Task.Run(() =>
+                MinimumKCircleSolver.FindSmallestEnclosingCircle(points, pointCount));
+
+            if (circle is null)
+            {
+                ShowStatus(InfoBarSeverity.Warning, "No hot spot found", "No circle could be built from these positions.");
+                return;
+            }
+
+            var picker = new FileSavePicker(XamlRoot.ContentIslandEnvironment.AppWindowId)
+            {
+                Title = $"Export {pointCount}-point hot spot to KML",
+                SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+                SuggestedFileName = $"hotspot-{pointCount}points-{DateTime.Now:yyyyMMdd-HHmm}"
+            };
+            picker.FileTypeChoices.Add("KML file", new List<string> { ".kml" });
+
+            var file = await picker.PickSaveFileAsync();
+            if (file is null || string.IsNullOrEmpty(file.Path))
+            {
+                StatusInfoBar.IsOpen = false;
+                return;
+            }
+
+            var kml = HotSpotKmlExporter.GenerateKml(
+                circle,
+                points,
+                pointCount,
+                $"Hot spot — {circle.EnclosedPoints.Count} points",
+                AppSettings.MarkerColor,
+                clampToGround: AppSettings.KmlClampToGround,
+                markerIconUrl: KmlMarkerIconOptions.IconUrl(AppSettings.KmlMarkerIcon),
+                markerScale: AppSettings.KmlMarkerScale,
+                sourceRows: sourceRows,
+                units: AppSettings.Units);
+            await File.WriteAllTextAsync(file.Path, kml, new UTF8Encoding(false));
+
+            var radius = AppSettings.Units == DistanceUnit.Miles
+                ? $"{circle.RadiusMeters / 1609.344:0.##} mi"
+                : $"{circle.RadiusMeters / 1000.0:0.##} km";
+            ShowStatus(
+                InfoBarSeverity.Success,
+                "Hot spot exported",
+                $"Wrote a {radius} radius circle around {circle.EnclosedPoints.Count:N0} " +
+                $"point(s) to {Path.GetFileName(file.Path)}.");
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(InfoBarSeverity.Error, "Could not export hot spot", ex.Message);
+        }
+        finally
+        {
+            _hotSpotInProgress = false;
+        }
     }
 
     private async void ExportFilteredKml_Click(object sender, RoutedEventArgs e)

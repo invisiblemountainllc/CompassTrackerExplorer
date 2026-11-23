@@ -517,6 +517,25 @@
                             Orientation="Horizontal"
                             Spacing="8">
                             <Button
+                                x:Name="HotSpotButton"
+                                VerticalAlignment="Center"
+                                AutomationProperties.AutomationId="HotSpot"
+                                AutomationProperties.Name="Hot Spot"
+                                Click="HotSpot_Click"
+                                Content="Hot Spot" />
+
+                            <NumberBox
+                                x:Name="HotSpotPointCountBox"
+                                Width="130"
+                                VerticalAlignment="Center"
+                                AutomationProperties.AutomationId="HotSpotPointCount"
+                                AutomationProperties.Name="Hot spot point count"
+                                Minimum="3"
+                                Value="3"
+                                SmallChange="1"
+                                SpinButtonPlacementMode="Inline" />
+
+                            <Button
                                 x:Name="ExportFilteredKmlButton"
                                 AutomationProperties.AutomationId="ExportFilteredKml"
                                 AutomationProperties.Name="Export filtered KML"
