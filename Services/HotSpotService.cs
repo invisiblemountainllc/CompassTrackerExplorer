@@ -309,9 +309,12 @@ public static class HotSpotKmlExporter
         var outlineColor = ToKmlColor(markerColorHex);
         var fillColor = $"40{outlineColor[2..]}";
         var name = string.IsNullOrWhiteSpace(clusterName) ? "Hot spot" : clusterName;
+        var radiusText = units == DistanceUnit.Miles
+            ? $"{circle.RadiusMeters / 1609.344:0.#} mi"
+            : $"{circle.RadiusMeters / 1000.0:0.#} km";
         var description =
             $"Smallest circle enclosing at least {requestedPoints} of the viewable points. " +
-            $"Encloses {circle.EnclosedPoints.Count} point(s) with a radius of {circle.RadiusMeters:0.#} m. " +
+            $"Encloses {circle.EnclosedPoints.Count} point(s) with a radius of {radiusText}. " +
             $"Center: {circle.Center.Latitude:F6}, {circle.Center.Longitude:F6}.";
 
         var builder = new StringBuilder();
