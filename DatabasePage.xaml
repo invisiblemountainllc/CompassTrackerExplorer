@@ -74,6 +74,15 @@
                     <FontIcon Glyph="&#xE711;" />
                 </MenuFlyoutItem.Icon>
             </MenuFlyoutItem>
+            <MenuFlyoutItem
+                x:Name="OpenInGoogleEarthMenuItem"
+                AutomationProperties.AutomationId="OpenSelectedRowInGoogleEarth"
+                Click="OpenSelectedRowInGoogleEarth_Click"
+                Text="Open in Google Earth Web">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon Glyph="&#xE774;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
             <MenuFlyoutSeparator />
             <MenuFlyoutItem
                 x:Name="DeleteMenuItem"

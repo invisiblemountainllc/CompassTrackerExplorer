@@ -341,6 +341,9 @@ public sealed partial class DatabasePage : Page
             return;
         }
 
+        var singleRow = SingleSelectedRow();
+        OpenInGoogleEarthMenuItem.IsEnabled = singleRow is not null && HasMapCoordinates(singleRow);
+
         FavoriteMenuItem.Text = count == 1
             ? "Set selected row to favorites"
             : $"Set {count:N0} selected rows to favorites";
@@ -420,6 +423,23 @@ public sealed partial class DatabasePage : Page
             .OfType<StoredRadiosondeReading>()
             .Select(row => row.Id)
             .ToList();
+
+    private StoredRadiosondeReading? SingleSelectedRow() =>
+        RowsList.SelectedItems.Count == 1
+            ? RowsList.SelectedItems.OfType<StoredRadiosondeReading>().FirstOrDefault()
+            : null;
+
+    private static bool HasMapCoordinates(StoredRadiosondeReading row) =>
+        row.Lat is >= -90 and <= 90 && row.Lon is >= -180 and <= 180;
+
+    private static Uri BuildGoogleEarthUri(StoredRadiosondeReading row)
+    {
+        // The bare /search/ URL makes Google Earth Web drop a placemark at the
+        // coordinates; adding camera parameters suppresses the placemark.
+        var lat = row.Lat!.Value.ToString("0.0000", CultureInfo.InvariantCulture);
+        var lon = row.Lon!.Value.ToString("0.0000", CultureInfo.InvariantCulture);
+        return new Uri($"https://earth.google.com/web/search/{lat},{lon}", UriKind.Absolute);
+    }
 
     private async void FavoriteSelectedRows_Click(object sender, RoutedEventArgs e)
     {
@@ -522,6 +542,35 @@ public sealed partial class DatabasePage : Page
         finally
         {
             _rowActionInProgress = false;
+        }
+    }
+
+    private async void OpenSelectedRowInGoogleEarth_Click(object sender, RoutedEventArgs e)
+    {
+        var row = SingleSelectedRow();
+        if (row is null || !HasMapCoordinates(row))
+        {
+            ShowStatus(
+                InfoBarSeverity.Warning,
+                "No coordinates to open",
+                "Select one row with a valid latitude and longitude to open in Google Earth Web.");
+            return;
+        }
+
+        try
+        {
+            var uri = BuildGoogleEarthUri(row);
+            if (!await Windows.System.Launcher.LaunchUriAsync(uri))
+            {
+                ShowStatus(
+                    InfoBarSeverity.Warning,
+                    "Could not open Google Earth Web",
+                    $"Open this address in your browser: {uri.OriginalString}");
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(InfoBarSeverity.Error, "Could not open Google Earth Web", ex.Message);
         }
     }
 
