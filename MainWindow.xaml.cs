@@ -36,7 +36,7 @@ public sealed partial class MainWindow : Window
         // database columns (physical pixels).
         var hwnd = Win32Interop.GetWindowFromWindowId(AppWindow.Id);
         var scale = GetDpiForWindow(hwnd) / 96.0;
-        AppWindow.Resize(new SizeInt32((int)(1280 * scale), (int)(720 * scale)));
+        AppWindow.Resize(new SizeInt32((int)(1280 * scale), (int)(900 * scale)));
 
         // Navigate the root frame to the main page on startup.
         RootFrame.Navigate(typeof(MainPage));
