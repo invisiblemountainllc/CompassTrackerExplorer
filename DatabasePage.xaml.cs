@@ -342,7 +342,9 @@ public sealed partial class DatabasePage : Page
         }
 
         var singleRow = SingleSelectedRow();
-        OpenInGoogleEarthMenuItem.IsEnabled = singleRow is not null && HasMapCoordinates(singleRow);
+        var hasSingleMapRow = singleRow is not null && HasMapCoordinates(singleRow);
+        OpenInGoogleEarthMenuItem.IsEnabled = hasSingleMapRow;
+        OpenInSondeHubMenuItem.IsEnabled = hasSingleMapRow;
 
         FavoriteMenuItem.Text = count == 1
             ? "Set selected row to favorites"
@@ -439,6 +441,40 @@ public sealed partial class DatabasePage : Page
         var lat = row.Lat!.Value.ToString("0.0000", CultureInfo.InvariantCulture);
         var lon = row.Lon!.Value.ToString("0.0000", CultureInfo.InvariantCulture);
         return new Uri($"https://earth.google.com/web/search/{lat},{lon}", UriKind.Absolute);
+    }
+
+    // SondeHub map center: midpoint of active reference position (Settings User Reference
+    // Position, or Alt Ref Position when its toggle is on) and selected row.
+    private static Uri BuildSondeHubUri(StoredRadiosondeReading row)
+    {
+        var (centerLat, centerLon) = GetSondeHubMapCenter(row);
+        var lat = centerLat.ToString("0.00000", CultureInfo.InvariantCulture);
+        var lon = centerLon.ToString("0.00000", CultureInfo.InvariantCulture);
+        var id = Uri.EscapeDataString(row.RadiosondeId);
+        return new Uri(
+            $"https://www.sondehub.org/#!mt=Mapnik&mz=8&mc={lat},{lon}&f={id}&q={id}",
+            UriKind.Absolute);
+    }
+
+    private static (double Latitude, double Longitude) GetSondeHubMapCenter(StoredRadiosondeReading row)
+    {
+        var rowLat = row.Lat!.Value;
+        var rowLon = row.Lon!.Value;
+        var reference = AppSettings.ActiveReferencePosition;
+        if (reference is null)
+        {
+            return (rowLat, rowLon);
+        }
+
+        var midLat = (reference.Value.Latitude + rowLat) / 2.0;
+        var lonDelta = rowLon - reference.Value.Longitude;
+        if (lonDelta > 180.0) lonDelta -= 360.0;
+        if (lonDelta < -180.0) lonDelta += 360.0;
+        var midLon = reference.Value.Longitude + lonDelta / 2.0;
+        if (midLon > 180.0) midLon -= 360.0;
+        if (midLon < -180.0) midLon += 360.0;
+
+        return (midLat, midLon);
     }
 
     private async void FavoriteSelectedRows_Click(object sender, RoutedEventArgs e)
@@ -571,6 +607,35 @@ public sealed partial class DatabasePage : Page
         catch (Exception ex)
         {
             ShowStatus(InfoBarSeverity.Error, "Could not open Google Earth Web", ex.Message);
+        }
+    }
+
+    private async void OpenSelectedRowInSondeHub_Click(object sender, RoutedEventArgs e)
+    {
+        var row = SingleSelectedRow();
+        if (row is null || !HasMapCoordinates(row))
+        {
+            ShowStatus(
+                InfoBarSeverity.Warning,
+                "No coordinates to open",
+                "Select one row with a valid latitude and longitude to open in SondeHub.");
+            return;
+        }
+
+        try
+        {
+            var uri = BuildSondeHubUri(row);
+            if (!await Windows.System.Launcher.LaunchUriAsync(uri))
+            {
+                ShowStatus(
+                    InfoBarSeverity.Warning,
+                    "Could not open SondeHub",
+                    $"Open this address in your browser: {uri.OriginalString}");
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(InfoBarSeverity.Error, "Could not open SondeHub", ex.Message);
         }
     }
 

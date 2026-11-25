@@ -83,6 +83,15 @@
                     <FontIcon Glyph="&#xE774;" />
                 </MenuFlyoutItem.Icon>
             </MenuFlyoutItem>
+            <MenuFlyoutItem
+                x:Name="OpenInSondeHubMenuItem"
+                AutomationProperties.AutomationId="OpenSelectedRowInSondeHub"
+                Click="OpenSelectedRowInSondeHub_Click"
+                Text="Open in SondeHub">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon Glyph="&#xE774;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
             <MenuFlyoutSeparator />
             <MenuFlyoutItem
                 x:Name="DeleteMenuItem"
