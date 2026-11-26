@@ -556,18 +556,71 @@
                                 SpinButtonPlacementMode="Inline" />
 
                             <Button
-                                x:Name="ExportFilteredKmlButton"
-                                AutomationProperties.AutomationId="ExportFilteredKml"
-                                AutomationProperties.Name="Export filtered KML"
-                                Click="ExportFilteredKml_Click"
-                                Content="Export filtered KML" />
+                                x:Name="ExportResultsButton"
+                                AutomationProperties.AutomationId="ExportResults"
+                                AutomationProperties.Name="Export Results"
+                                Content="Export Results">
+                                <Button.Flyout>
+                                    <Flyout
+                                        x:Name="ExportResultsFlyout"
+                                        Placement="Bottom"
+                                        Opened="ExportResultsFlyout_Opened">
+                                        <StackPanel Width="320" Spacing="12">
+                                            <TextBlock
+                                                FontWeight="SemiBold"
+                                                Text="Export results to" />
 
-                            <Button
-                                x:Name="ExportFilteredCsvButton"
-                                AutomationProperties.AutomationId="ExportFilteredCsv"
-                                AutomationProperties.Name="Export filtered CSV"
-                                Click="ExportFilteredCsv_Click"
-                                Content="Export filtered CSV" />
+                                            <ComboBox
+                                                x:Name="ExportTargetCombo"
+                                                HorizontalAlignment="Stretch"
+                                                AutomationProperties.AutomationId="ExportResultsTarget"
+                                                AutomationProperties.Name="Export results destination"
+                                                Header="Destination"
+                                                SelectedIndex="0"
+                                                SelectionChanged="ExportTargetCombo_SelectionChanged">
+                                                <ComboBoxItem
+                                                    AutomationProperties.AutomationId="ExportFilteredCsv"
+                                                    AutomationProperties.Name="Export filtered CSV"
+                                                    Content="Export filtered CSV" />
+                                                <ComboBoxItem
+                                                    AutomationProperties.AutomationId="ExportFilteredKml"
+                                                    AutomationProperties.Name="Export filtered KML"
+                                                    Content="Export filtered KML" />
+                                                <ComboBoxItem
+                                                    AutomationProperties.AutomationId="ExportMainDatabase"
+                                                    AutomationProperties.Name="Main DB"
+                                                    Content="Main DB" />
+                                            </ComboBox>
+
+                                            <StackPanel
+                                                HorizontalAlignment="Right"
+                                                Orientation="Horizontal"
+                                                Spacing="8">
+                                                <Button
+                                                    x:Name="ExportCancelButton"
+                                                    AutomationProperties.AutomationId="ExportCancel"
+                                                    AutomationProperties.Name="Cancel export"
+                                                    Click="ExportCancelButton_Click"
+                                                    Content="Cancel" />
+                                                <Button
+                                                    x:Name="ExportAppendButton"
+                                                    AutomationProperties.AutomationId="ExportAppend"
+                                                    AutomationProperties.Name="Append export results"
+                                                    Click="ExportAppendButton_Click"
+                                                    Content="Append"
+                                                    IsEnabled="False"
+                                                    ToolTipService.ToolTip="Append is only available for archive databases." />
+                                                <Button
+                                                    x:Name="ExportOverwriteButton"
+                                                    AutomationProperties.AutomationId="ExportOverwrite"
+                                                    AutomationProperties.Name="Overwrite export results"
+                                                    Click="ExportOverwriteButton_Click"
+                                                    Content="Overwrite" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
 
                             <Button
                                 x:Name="ClearDisplayedFavoritesButton"

@@ -3,6 +3,7 @@ using System.IO;
 using System.Text;
 using CompassTrackerExplorer.Services;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -19,14 +20,25 @@ namespace CompassTrackerExplorer;
 public sealed partial class DatabasePage : Page
 {
     private const int MaxRows = 1000;
+    private const int ArchiveOptionStartIndex = 3;
+
+    private enum ExportResultDestination
+    {
+        Csv,
+        Kml,
+        MainDatabase,
+        Archive
+    }
 
     private readonly bool _initialized;
     private readonly RowSorter _rowSorter = new();
+    private readonly List<ComboBoxItem> _archiveExportOptions = [];
     private IReadOnlyList<GeofenceSummary> _geofences = [];
     private IReadOnlyList<StoredRadiosondeReading> _displayRows = [];
     private bool _referenceWarningShown;
     private bool _rowActionInProgress;
     private bool _hotSpotInProgress;
+    private bool _exportOperationInProgress;
     private List<long>? _selectionBeforeRightClick;
     private bool _favoritesHeaderFilterActive;
     private bool _markDeleteHeaderFilterActive;
@@ -47,6 +59,16 @@ public sealed partial class DatabasePage : Page
         AlternateLatitudeBox.Value = AppSettings.AlternateReferenceLatitude ?? double.NaN;
         AlternateLongitudeBox.Value = AppSettings.AlternateReferenceLongitude ?? double.NaN;
         UseAlternateReferenceToggle.IsOn = AppSettings.UseAlternateReference;
+
+        for (var i = 0; i < DatabaseArchiveService.ArchiveCount; i++)
+        {
+            var item = new ComboBoxItem();
+            AutomationProperties.SetAutomationId(item, $"ExportArchive{i + 1}");
+            ExportTargetCombo.Items.Add(item);
+            _archiveExportOptions.Add(item);
+        }
+
+        RefreshArchiveExportOptions();
 
         Loaded += DatabasePage_Loaded;
         _initialized = true;
@@ -976,11 +998,120 @@ public sealed partial class DatabasePage : Page
         }
     }
 
-    private async void ExportFilteredKml_Click(object sender, RoutedEventArgs e)
+    private async Task ExportFilteredKmlAsync()
     {
         if (Application.Current is App app && app.RootWindow is MainWindow mainWindow)
         {
             await mainWindow.ExportKmlAsync(_displayRows);
+        }
+    }
+
+    private void ExportResultsFlyout_Opened(object sender, object e)
+    {
+        RefreshArchiveExportOptions();
+        UpdateExportActionButtons();
+    }
+
+    private void RefreshArchiveExportOptions()
+    {
+        for (var i = 0; i < _archiveExportOptions.Count; i++)
+        {
+            var label = DatabaseArchiveService.GetDisplayName(i);
+            var item = _archiveExportOptions[i];
+            item.Content = label;
+            AutomationProperties.SetName(item, label);
+            ToolTipService.SetToolTip(item, DatabaseArchiveService.GetPhysicalName(i));
+        }
+    }
+
+    private void ExportTargetCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_initialized)
+        {
+            UpdateExportActionButtons();
+        }
+    }
+
+    private void UpdateExportActionButtons()
+    {
+        var appendAllowed = SelectedDestination() == ExportResultDestination.Archive;
+        ExportAppendButton.IsEnabled = appendAllowed;
+        ToolTipService.SetToolTip(
+            ExportAppendButton,
+            appendAllowed
+                ? $"Append the results to {DatabaseArchiveService.GetDisplayName(SelectedArchiveIndex())}."
+                : "Append is only available for archive databases.");
+    }
+
+    private ExportResultDestination SelectedDestination() =>
+        ExportTargetCombo.SelectedIndex switch
+        {
+            0 => ExportResultDestination.Csv,
+            1 => ExportResultDestination.Kml,
+            2 => ExportResultDestination.MainDatabase,
+            >= ArchiveOptionStartIndex and < ArchiveOptionStartIndex + DatabaseArchiveService.ArchiveCount
+                => ExportResultDestination.Archive,
+            _ => ExportResultDestination.Csv
+        };
+
+    private int SelectedArchiveIndex() => ExportTargetCombo.SelectedIndex - ArchiveOptionStartIndex;
+
+    private void ExportCancelButton_Click(object sender, RoutedEventArgs e) => ExportResultsFlyout.Hide();
+
+    private async void ExportAppendButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ExportAppendButton.IsEnabled || _exportOperationInProgress)
+        {
+            return;
+        }
+
+        ExportResultsFlyout.Hide();
+        await RunExportAsync(overwrite: false);
+    }
+
+    private async void ExportOverwriteButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_exportOperationInProgress)
+        {
+            return;
+        }
+
+        ExportResultsFlyout.Hide();
+        await RunExportAsync(overwrite: true);
+    }
+
+    private async Task RunExportAsync(bool overwrite)
+    {
+        _exportOperationInProgress = true;
+        try
+        {
+            switch (SelectedDestination())
+            {
+                case ExportResultDestination.Csv:
+                    await ExportFilteredCsvAsync();
+                    break;
+                case ExportResultDestination.Kml:
+                    await ExportFilteredKmlAsync();
+                    break;
+                case ExportResultDestination.MainDatabase:
+                    await CopyFilteredRowsToDatabaseAsync(App.Database, "Main DB", overwrite: true);
+                    break;
+                case ExportResultDestination.Archive:
+                    var index = SelectedArchiveIndex();
+                    await CopyFilteredRowsToDatabaseAsync(
+                        DatabaseArchiveService.GetService(index),
+                        DatabaseArchiveService.GetDisplayName(index),
+                        overwrite);
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(InfoBarSeverity.Error, "Could not export results", ex.Message);
+        }
+        finally
+        {
+            _exportOperationInProgress = false;
         }
     }
 
@@ -1043,12 +1174,110 @@ public sealed partial class DatabasePage : Page
         }
     }
 
-    private async void ExportFilteredCsv_Click(object sender, RoutedEventArgs e)
+    private static async Task ExportFilteredCsvAsync()
     {
         if (Application.Current is App app && app.RootWindow is MainWindow mainWindow)
         {
             await mainWindow.ExportCsvAsync();
         }
+    }
+
+    private async Task CopyFilteredRowsToDatabaseAsync(
+        DatabaseService destination,
+        string destinationLabel,
+        bool overwrite)
+    {
+        var filter = FilterState.Current;
+        var rows = await App.Database.GetRadiosondeReadingsAsync(int.MaxValue, filter);
+        if (rows.Count == 0)
+        {
+            ShowStatus(
+                InfoBarSeverity.Warning,
+                "Nothing to export",
+                filter is null
+                    ? "The main database has no rows to export."
+                    : $"No rows match the current filter ({filter.Describe()}).");
+            return;
+        }
+
+        if (overwrite)
+        {
+            var readings = DatabaseOperations.DedupeBySondeId(rows)
+                .Select(DatabaseOperations.ToReading)
+                .ToList();
+            var existingCount = await destination.GetRadiosondeReadingCountAsync();
+            if (!await ConfirmDatabaseOverwriteAsync(
+                    destinationLabel,
+                    existingCount,
+                    readings.Count,
+                    filter is not null,
+                    ReferenceEquals(destination, App.Database)))
+            {
+                return;
+            }
+
+            var written = await destination.ReplaceRadiosondeReadingsAsync(readings);
+            ShowStatus(
+                InfoBarSeverity.Success,
+                "Results exported",
+                $"Replaced {existingCount:N0} row(s) in {destinationLabel} with {written:N0} " +
+                $"row{(written == 1 ? string.Empty : "s")} from the current results.");
+        }
+        else
+        {
+            // Merge resolves duplicate sonde ids: latest Received wins, then
+            // Recovery=true, then the filtered row wins an exact tie.
+            var result = await destination.MergeRadiosondeReadingsAsync(
+                rows.Select(DatabaseOperations.ToReading).ToList(),
+                preferIncomingOnExactTie: true,
+                collapseExistingDuplicates: true);
+
+            var duplicateNote = result.DuplicatesRemoved > 0
+                ? $" Removed {result.DuplicatesRemoved:N0} older duplicate row(s)."
+                : string.Empty;
+            ShowStatus(
+                InfoBarSeverity.Success,
+                "Results appended",
+                $"Added {result.Added:N0}, updated {result.Updated:N0}, left unchanged " +
+                $"{result.Unchanged:N0} row(s) in {destinationLabel}.{duplicateNote} " +
+                "Duplicate sonde ids keep the most recent received time, then Recovery=true, " +
+                "then the filtered row.");
+        }
+
+        if (ReferenceEquals(destination, App.Database))
+        {
+            await ReloadRowsAsync();
+        }
+    }
+
+    private async Task<bool> ConfirmDatabaseOverwriteAsync(
+        string destinationLabel,
+        long existingCount,
+        int incomingCount,
+        bool filtered,
+        bool isMainDatabase)
+    {
+        var warning = filtered && isMainDatabase
+            ? " Rows that do not match the current filter will be removed."
+            : string.Empty;
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = $"Overwrite {destinationLabel}?",
+            Content = new TextBlock
+            {
+                Text = $"This replaces all {existingCount:N0} row(s) in \"{destinationLabel}\" with " +
+                       $"{incomingCount:N0} row(s) from the current results.{warning} " +
+                       "An overwrite cannot be undone.",
+                TextWrapping = TextWrapping.Wrap
+            },
+            PrimaryButtonText = "Overwrite",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close
+        };
+
+        return await dialog.ShowAsync() == ContentDialogResult.Primary;
     }
 
     private async void ClearDisplayedFavorites_Click(object sender, RoutedEventArgs e)

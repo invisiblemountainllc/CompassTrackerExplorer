@@ -231,11 +231,17 @@ public sealed class DatabaseService
     /// <summary>
     /// Appends imported readings by sonde id. A reading that is new is inserted;
     /// one whose received time is newer than the stored row replaces every row
-    /// for that sonde id; identical or older duplicates are left untouched.
+    /// for that sonde id. When times match, Recovery=true wins; when the time and
+    /// Recovery also match, the stored row is kept unless
+    /// <paramref name="preferIncomingOnExactTie"/> is true. When
+    /// <paramref name="collapseExistingDuplicates"/> is true, extra stored rows
+    /// for the same sonde id are removed even when the incoming row loses.
     /// All decisions and writes happen in one transaction.
     /// </summary>
     public async Task<RadiosondeMergeResult> MergeRadiosondeReadingsAsync(
-        IReadOnlyList<RadiosondeReading> readings)
+        IReadOnlyList<RadiosondeReading> readings,
+        bool preferIncomingOnExactTie = false,
+        bool collapseExistingDuplicates = false)
     {
         ArgumentNullException.ThrowIfNull(readings);
 
@@ -260,14 +266,23 @@ public sealed class DatabaseService
             "DELETE FROM RadiosondeReadings WHERE RadiosondeId = $id;";
         var deleteId = deleteCommand.Parameters.Add("$id", SqliteType.Text);
 
+        var deleteDuplicateCommand = connection.CreateCommand();
+        deleteDuplicateCommand.Transaction = transaction;
+        deleteDuplicateCommand.CommandText =
+            "DELETE FROM RadiosondeReadings WHERE RadiosondeId = $id AND Id != $keepId;";
+        var deleteDuplicateId = deleteDuplicateCommand.Parameters.Add("$id", SqliteType.Text);
+        var keepRowId = deleteDuplicateCommand.Parameters.Add("$keepId", SqliteType.Integer);
+
         var added = 0;
         var updated = 0;
         var unchanged = 0;
+        var duplicatesRemoved = 0;
 
         foreach (var reading in incoming)
         {
             findId.Value = reading.RadiosondeId;
             var rowCount = 0;
+            long? storedId = null;
             DateTimeOffset? storedTime = null;
             bool? storedRecovery = null;
 
@@ -276,21 +291,32 @@ public sealed class DatabaseService
                 while (await reader.ReadAsync())
                 {
                     rowCount++;
+                    var id = reader.GetInt64(0);
                     var time = GetNullableTimestamp(reader, 1);
                     var recovery = GetNullableBool(reader, 2);
-                    if (rowCount == 1 || ShouldPreferIncoming(storedTime, storedRecovery, time, recovery))
+                    if (rowCount == 1 || ShouldPreferIncoming(
+                            storedTime, storedRecovery, time, recovery, preferIncomingOnExactTie))
                     {
                         // Track the best existing row: the one we would keep if no
                         // incoming row replaced this sonde.
+                        storedId = id;
                         storedTime = time;
                         storedRecovery = recovery;
                     }
                 }
             }
 
-            if (rowCount > 0 && !ShouldPreferIncoming(storedTime, storedRecovery, reading.TimeReceived, reading.Recovery))
+            if (rowCount > 0 && !ShouldPreferIncoming(
+                    storedTime, storedRecovery, reading.TimeReceived, reading.Recovery, preferIncomingOnExactTie))
             {
                 unchanged++;
+                if (collapseExistingDuplicates && rowCount > 1 && storedId is not null)
+                {
+                    deleteDuplicateId.Value = reading.RadiosondeId;
+                    keepRowId.Value = storedId.Value;
+                    duplicatesRemoved += await deleteDuplicateCommand.ExecuteNonQueryAsync();
+                }
+
                 continue;
             }
 
@@ -309,7 +335,7 @@ public sealed class DatabaseService
         }
 
         transaction.Commit();
-        return new RadiosondeMergeResult(added, updated, unchanged);
+        return new RadiosondeMergeResult(added, updated, unchanged, duplicatesRemoved);
     }
 
     /// <summary>
@@ -1184,13 +1210,16 @@ public sealed class DatabaseService
     /// <summary>
     /// Returns true when the incoming row should replace the existing one for the
     /// same radiosonde id: newer datetime wins; if datetimes are identical,
-    /// Recovery=true wins; if datetime and Recovery are the same, keep existing.
+    /// Recovery=true wins; if datetime and Recovery are the same, keep existing
+    /// unless <paramref name="preferIncomingOnExactTie"/> is true and both rows
+    /// are recovered.
     /// </summary>
     private static bool ShouldPreferIncoming(
         DateTimeOffset? existingTime,
         bool? existingRecovery,
         DateTimeOffset? incomingTime,
-        bool? incomingRecovery)
+        bool? incomingRecovery,
+        bool preferIncomingOnExactTie)
     {
         var existingTicks = existingTime?.UtcTicks ?? long.MinValue;
         var incomingTicks = incomingTime?.UtcTicks ?? long.MinValue;
@@ -1206,7 +1235,7 @@ public sealed class DatabaseService
             return incomingIsRecovered;
         }
 
-        return false;
+        return preferIncomingOnExactTie && incomingIsRecovered;
     }
 
     private static long? ToDb(bool? value) => value is null ? null : value.Value ? 1L : 0L;
@@ -1292,7 +1321,11 @@ public sealed record StoredRadiosondeReading(
 /// <summary>
 /// Outcome of merging imported readings into the main database.
 /// </summary>
-public sealed record RadiosondeMergeResult(int Added, int Updated, int Unchanged);
+public sealed record RadiosondeMergeResult(
+    int Added,
+    int Updated,
+    int Unchanged,
+    int DuplicatesRemoved = 0);
 
 /// <summary>
 /// A saved geofence without its vertices, used for pickers and lists.
