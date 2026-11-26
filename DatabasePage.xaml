@@ -558,8 +558,8 @@
                             <Button
                                 x:Name="ExportResultsButton"
                                 AutomationProperties.AutomationId="ExportResults"
-                                AutomationProperties.Name="Export Results"
-                                Content="Export Results">
+                                AutomationProperties.Name="Save or Export results"
+                                Content="Save or Export results">
                                 <Button.Flyout>
                                     <Flyout
                                         x:Name="ExportResultsFlyout"
