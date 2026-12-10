@@ -1,3 +1,6 @@
+## Contact Information ##
+Questions or comments? [Email me](mailto:gregg@invisiblemountainllc.com)
+
 ## Download & Install
 👉 [**Download the Latest Windows Installer (.exe)**](../../releases/latest)
 
