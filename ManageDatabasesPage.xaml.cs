@@ -67,8 +67,12 @@ public sealed partial class ManageDatabasesPage : Page
     public static string FormatCoordinate(double? value) =>
         value?.ToString("0.####", CultureInfo.CurrentCulture) ?? "-";
 
-    public static string FormatAltitude(double? value) =>
-        value?.ToString("N0", CultureInfo.CurrentCulture) ?? "-";
+    // Altitudes are stored in feet; show them in the unit that matches the
+    // Settings distance units (feet for Imperial, meters for Metric).
+    public static string FormatAltitude(double? feet) =>
+        feet is { } value
+            ? $"{AppSettings.FromFeet(value).ToString("N0", CultureInfo.CurrentCulture)} {AppSettings.AltitudeLabel}"
+            : "-";
 
     private async void ManageDatabasesPage_Loaded(object sender, RoutedEventArgs e)
     {

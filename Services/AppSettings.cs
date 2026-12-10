@@ -47,12 +47,17 @@ public static class AppSettings
     public const double MaxKmlMarkerScale = 1.5;
     public const double DefaultKmlMarkerScale = 0.6;
 
+    public const DistanceUnit DefaultUnits = DistanceUnit.Miles;
+    public const double DefaultReferenceLatitude = 44.9672;
+    public const double DefaultReferenceLongitude = -103.7716;
+    public const double DefaultReferenceAltitudeFeet = 3120.0;
+
     public static DistanceUnit Units
     {
         get
         {
             var value = LocalSettingsStore.Get<string>(UnitsKey);
-            return Enum.TryParse<DistanceUnit>(value, out var unit) ? unit : DistanceUnit.Kilometers;
+            return Enum.TryParse<DistanceUnit>(value, out var unit) ? unit : DefaultUnits;
         }
         set => LocalSettingsStore.Set(UnitsKey, value.ToString());
     }
@@ -185,20 +190,20 @@ public static class AppSettings
     /// </summary>
     public static double? ReferenceLatitude
     {
-        get => GetDouble(ReferenceLatitudeKey);
-        set => SetDouble(ReferenceLatitudeKey, value);
+        get => GetDoubleOrDefault(ReferenceLatitudeKey, DefaultReferenceLatitude);
+        set => SetDoubleKeepingClear(ReferenceLatitudeKey, value);
     }
 
     public static double? ReferenceLongitude
     {
-        get => GetDouble(ReferenceLongitudeKey);
-        set => SetDouble(ReferenceLongitudeKey, value);
+        get => GetDoubleOrDefault(ReferenceLongitudeKey, DefaultReferenceLongitude);
+        set => SetDoubleKeepingClear(ReferenceLongitudeKey, value);
     }
 
     public static double? ReferenceAltitudeFeet
     {
-        get => GetDouble(ReferenceAltitudeKey);
-        set => SetDouble(ReferenceAltitudeKey, value);
+        get => GetDoubleOrDefault(ReferenceAltitudeKey, DefaultReferenceAltitudeFeet);
+        set => SetDoubleKeepingClear(ReferenceAltitudeKey, value);
     }
 
     public static double? ReferenceRadiusMeters
@@ -215,14 +220,14 @@ public static class AppSettings
     /// </summary>
     public static double? AlternateReferenceLatitude
     {
-        get => GetDouble(AlternateReferenceLatitudeKey);
-        set => SetDouble(AlternateReferenceLatitudeKey, value);
+        get => GetDoubleOrDefault(AlternateReferenceLatitudeKey, DefaultReferenceLatitude);
+        set => SetDoubleKeepingClear(AlternateReferenceLatitudeKey, value);
     }
 
     public static double? AlternateReferenceLongitude
     {
-        get => GetDouble(AlternateReferenceLongitudeKey);
-        set => SetDouble(AlternateReferenceLongitudeKey, value);
+        get => GetDoubleOrDefault(AlternateReferenceLongitudeKey, DefaultReferenceLongitude);
+        set => SetDoubleKeepingClear(AlternateReferenceLongitudeKey, value);
     }
 
     /// <summary>
@@ -412,6 +417,29 @@ public static class AppSettings
         LocalSettingsStore.Get<double?>(key);
 
     private static void SetDouble(string key, double? value) => SetValue(key, value);
+
+    /// <summary>
+    /// Returns the stored value, or <paramref name="defaultValue"/> only when
+    /// the user has never set the key. A value the user deliberately cleared is
+    /// stored as an empty string and reads back as null, so clearing a field
+    /// does not bring the default back.
+    /// </summary>
+    private static double? GetDoubleOrDefault(string key, double defaultValue) =>
+        LocalSettingsStore.Contains(key)
+            ? LocalSettingsStore.Get<double?>(key)
+            : defaultValue;
+
+    private static void SetDoubleKeepingClear(string key, double? value)
+    {
+        if (value is null)
+        {
+            LocalSettingsStore.Set(key, string.Empty);
+        }
+        else
+        {
+            LocalSettingsStore.Set(key, value.Value);
+        }
+    }
 
     private static void SetValue(string key, object? value)
     {

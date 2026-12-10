@@ -59,6 +59,14 @@ internal static class LocalSettingsStore
         }
     }
 
+    public static bool Contains(string key)
+    {
+        lock (Gate)
+        {
+            return EnsureLoaded().ContainsKey(key);
+        }
+    }
+
     public static void Set<T>(string key, T? value)
     {
         lock (Gate)

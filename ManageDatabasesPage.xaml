@@ -273,7 +273,7 @@
                                                 <ColumnDefinition Width="150" />
                                                 <ColumnDefinition Width="90" />
                                                 <ColumnDefinition Width="90" />
-                                                <ColumnDefinition Width="72" />
+                                                <ColumnDefinition Width="96" />
                                             </Grid.ColumnDefinitions>
 
                                             <TextBlock
@@ -326,7 +326,7 @@
                                                 <ColumnDefinition Width="150" />
                                                 <ColumnDefinition Width="90" />
                                                 <ColumnDefinition Width="90" />
-                                                <ColumnDefinition Width="72" />
+                                                <ColumnDefinition Width="96" />
                                             </Grid.ColumnDefinitions>
 
                                             <TextBlock

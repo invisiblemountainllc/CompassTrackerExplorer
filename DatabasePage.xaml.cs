@@ -87,11 +87,15 @@ public sealed partial class DatabasePage : Page
     public static string FormatCoordinateFull(double? value) =>
         value?.ToString("R", CultureInfo.CurrentCulture) ?? "—";
 
-    public static string FormatAltitude(double? value) =>
-        value?.ToString("0.##", CultureInfo.CurrentCulture) ?? "—";
+    // Altitudes are stored in feet; show them in the unit that matches the
+    // Settings distance units (feet for Imperial, meters for Metric).
+    public static string FormatAltitude(double? feet) =>
+        feet is { } value
+            ? AppSettings.FromFeet(value).ToString("0.##", CultureInfo.CurrentCulture)
+            : "—";
 
     public static string FormatAgl(double? losAlt, double? alt) =>
-        ReadingFilter.GetAgl(losAlt, alt)?.ToString("0.##", CultureInfo.CurrentCulture) ?? "—";
+        FormatAltitude(ReadingFilter.GetAgl(losAlt, alt));
 
     /// <summary>
     /// Blank when the row or the selected reference position is missing, so no

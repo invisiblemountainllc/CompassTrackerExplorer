@@ -1,6 +1,6 @@
 # CompassTrackerExplorer User Manual
 
-**Version covered:** 1.0.98.0 (version code 3)
+**Version covered:** 1.0.99.0 (version code 4)
 **Software by:** Invisible Mountain, LLC
 **Support:** [support@invisiblemountainllc.com](mailto:support@invisiblemountainllc.com)
 
@@ -108,9 +108,9 @@ When you start CompassTrackerExplorer for the first time it automatically create
 
 The app starts with these defaults:
 
-- Units: **Metric** (kilometers, meters).
+- Units: **Imperial** (miles, feet). You can switch to Metric in Settings.
 - KML marker color: red (`#E81123`), size 0.6, "Small circle" icon, "Clamp to ground" on.
-- No reference position (so the **Distance** column will be blank until you set one).
+- A starting **User Reference Position** of latitude **44.9672**, longitude **-103.7716**, altitude **3120 ft**. The **Alternate Ref Position** on the Database page starts at the same latitude/longitude. Change these to your own location (see Step 2 below).
 
 ### Quick walkthrough (about 10 minutes)
 
@@ -123,7 +123,7 @@ This walkthrough takes you from an empty app to a map in Google Earth Web.
 
 The page then shows the number of rows stored and the date range of the data.
 
-**Step 2: Set your home position (optional but recommended).** Open the menu (the "hamburger" icon in the top-left), choose **Settings**, and under **User Reference Position** type your **Latitude** and **Longitude**. Settings save automatically.
+**Step 2: Set your home position (recommended).** The app starts with a built-in reference position (see the defaults above), so change it to your own location. Open the menu (the "hamburger" icon in the top-left), choose **Settings**, and under **User Reference Position** type your **Latitude** and **Longitude**. Settings save automatically.
 
 **Step 3: Look at your data.** Click **View DB** on the Import page (or choose **Database** in the menu). You will see a table of radiosondes. Click any column header (for example **Received**) to sort.
 
@@ -261,8 +261,8 @@ This page lists the rows of the **main database** and is where you filter, sort,
 | **Received** | When the data was received, in your **local time**. |
 | **Lat / Lon** | Predicted landing position. |
 | **Distance** | Distance from your reference position (blank if none is set; see below). |
-| **Alt** | Predicted landing altitude. |
-| **AGL** | Last reported altitude minus predicted landing altitude. |
+| **Alt** | Predicted landing altitude, shown in feet (Imperial) or meters (Metric) to match your Settings and the column header. |
+| **AGL** | Last reported altitude minus predicted landing altitude, in the same unit as **Alt**. |
 | **Type** | Radiosonde type. |
 | **Recovery** | Yes / No / — (unknown). |
 | **RecoveredBy** | Who recovered it. |
@@ -475,7 +475,7 @@ The app has **eleven** databases: the **Main DB** and **Archive 1 – Archive 10
 
 The small text under the selectors shows the row count of A and B.
 
-**After "Compare A and B"** a **Comparison results** card appears with two lists: **Unique to A** and **Unique to B**. Choose a **Merge action** and click **Commit merger operation**:
+**After "Compare A and B"** a **Comparison results** card appears with two lists: **Unique to A** and **Unique to B**. Each row shows the sonde ID, received time, latitude, longitude, and altitude (in feet or meters, with the unit shown, following your Settings). Choose a **Merge action** and click **Commit merger operation**:
 
 | Merge action | Effect |
 |--------------|--------|
@@ -545,8 +545,8 @@ Open **Settings** at the bottom of the menu. **Changes are saved automatically**
 
 | Choice | Distances | Altitudes |
 |--------|-----------|-----------|
-| **Metric** (default) | kilometers | meters |
-| **Imperial** | miles | feet |
+| **Metric** | kilometers | meters |
+| **Imperial** (default) | miles | feet |
 
 This changes the labels and units for the radius filter, Max distance, Max AGL, Max landing alt, the Distance column, the SondeHub query distance, and the reference radius/altitude below. Values you have already entered are re-displayed in the new unit (not re-typed).
 
@@ -556,10 +556,12 @@ Your "home" location. It is used for the Distance column and Max distance filter
 
 | Field | Notes |
 |-------|-------|
-| **Latitude (°)** | −90 to 90, decimal degrees. |
-| **Longitude (°)** | −180 to 180, decimal degrees. |
-| **Altitude** (m or ft) | Saved for your reference only; it is not used to draw the circle. |
-| **Radius** (km or mi) | The size of the reference circle. |
+| **Latitude (°)** | −90 to 90, decimal degrees. Starts at 44.9672. |
+| **Longitude (°)** | −180 to 180, decimal degrees. Starts at -103.7716. |
+| **Altitude** (m or ft) | Saved for your reference only; it is not used to draw the circle. Starts at 3120 ft (shown as about 951 m if you choose Metric). |
+| **Radius** (km or mi) | The size of the reference circle. Starts empty. |
+
+If you clear a field, it stays empty; the starting value does not come back. (To get all the starting values back, see [Resetting the app's settings](#resetting-the-apps-settings).)
 
 Coordinates are **WGS 84 decimal degrees**, the same system Google Earth uses. (West longitudes and south latitudes are negative.)
 
@@ -636,8 +638,8 @@ You choose the final name and folder in the standard Windows save dialog.
 
 | Setting | Where to change it | Default |
 |---------|--------------------|---------|
-| Distance units | Settings → Distance units | Metric |
-| Reference latitude / longitude / altitude / radius | Settings → User Reference Position | empty |
+| Distance units | Settings → Distance units | Imperial |
+| Reference latitude / longitude / altitude | Settings → User Reference Position | 44.9672 / -103.7716 / 3120 ft |
 | Marker color | Settings → KML file settings | `#E81123` |
 | Marker scale | Settings → KML file settings | 0.6 (range 0.5–1.5) |
 | Marker icon | Settings → KML file settings | Small circle |
@@ -647,7 +649,9 @@ You choose the final name and folder in the standard Windows save dialog.
 | Auto color KML | Database page | Off |
 | KML color field | Database page | Received |
 | No. color bins | Database page | 3 (range 2–5) |
-| Alternate Ref Position, "Distance from" choice | Database page | empty / Use Settings |
+| Reference radius | Settings → User Reference Position | empty |
+| Alternate Ref Position (latitude / longitude) | Database page | 44.9672 / -103.7716 |
+| "Distance from" choice | Database page | Use Settings |
 | SondeHub query fields | Import page | Dates: yesterday → today; others empty |
 
 ### Limits at a glance
@@ -715,7 +719,6 @@ Make a copy with **Export settings to csv** first if you want to keep them. Then
 | My filter disappeared. | Filters are kept only while the app is open. |
 | *"No coordinates to open"* (right-click menu) | Select exactly one row that has latitude and longitude. |
 | **Not enough positions** / **Check point count** (Hot Spot) | Use a whole number of at least 3, and make sure at least that many displayed rows have a landing position. |
-| **Alt and AGL numbers look too large when Settings is Metric.** | The Alt and AGL **table columns** show the stored values as they are (feet), without converting them, even though the header says "(m)". The **Max AGL** and **Max landing alt** filter boxes and the exported KML data *do* use the unit in their labels. Keep this in mind when comparing numbers in the table with those filters. |
 
 ### Export problems
 
