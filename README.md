@@ -1,8 +1,14 @@
-## Contact Information ##
-Questions or comments? [Email me](mailto:gregg@invisiblemountainllc.com)
-
 ## Download & Install
 👉 [**Download the Latest Windows Installer (.exe)**](../../releases/latest)
+
+## Read the manual ##
+Read the Users Manual located in the docs folder. It should (hopefully) answer
+a lot of questions. You will need some data before you can do anything with
+the app (of course). After setting up your information in the Settings menu,
+your next logical step is to query SondeHub for some data.
+
+## Contact Information ##
+Questions or comments? [Email me](mailto:gregg@invisiblemountainllc.com)
 
 ## MIT License
 
