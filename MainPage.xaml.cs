@@ -244,24 +244,16 @@ public sealed partial class MainPage : Page
         var latitude = ReadNumber(QueryLatitudeBox);
         var longitude = ReadNumber(QueryLongitudeBox);
 
-        if ((latitude is null) != (longitude is null))
+        if (latitude is null || longitude is null)
         {
             ShowStatus(
                 InfoBarSeverity.Warning,
                 "Check the query",
-                "Enter both a latitude and a longitude, or leave both empty.");
+                "Enter a latitude and a longitude to search around.");
             return null;
         }
 
         var distance = ReadNumber(QueryDistanceBox);
-        if (distance is not null && latitude is null)
-        {
-            ShowStatus(
-                InfoBarSeverity.Warning,
-                "Check the query",
-                "A search distance needs a latitude and longitude to search around.");
-            return null;
-        }
 
         var from = ToUtcStartOfDay(_fromDate.Read());
         var to = ToUtcDateAtCurrentTime(_toDate.Read());
@@ -300,7 +292,9 @@ public sealed partial class MainPage : Page
         _toDate.Set(AppSettings.SondeHubTo ?? today);
 
         QueryDistanceBox.Header = $"Distance ({AppSettings.UnitsLabel})";
-        QueryDistanceBox.PlaceholderText = AppSettings.Units == DistanceUnit.Miles ? "50" : "80";
+        QueryDistanceBox.PlaceholderText = AppSettings.Units == DistanceUnit.Miles
+            ? AppSettings.DefaultSondeHubDistanceMiles.ToString(CultureInfo.InvariantCulture)
+            : AppSettings.DefaultSondeHubDistanceKilometers.ToString(CultureInfo.InvariantCulture);
     }
 
     private void SaveQuerySettings()

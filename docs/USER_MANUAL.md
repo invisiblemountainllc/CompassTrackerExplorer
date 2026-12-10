@@ -1,6 +1,6 @@
 # CompassTrackerExplorer User Manual
 
-**Version covered:** 1.0.99.0 (version code 4)
+**Version covered:** 1.1.0.0 (version code 5)
 **Software by:** Invisible Mountain, LLC
 **Support:** [support@invisiblemountainllc.com](mailto:support@invisiblemountainllc.com)
 
@@ -225,9 +225,9 @@ This section fetches radiosonde summaries directly from SondeHub (`api.v2.sondeh
 
 | Field | What to enter |
 |-------|---------------|
-| **Latitude / Longitude** | The center of the area to search. Enter both or neither. |
-| **Distance** (km or mi) | How far around that point to search. Needs a latitude and longitude. The unit follows your Settings choice. |
-| **Limit** | How many radiosondes to fetch, **1 to 200**. Leave blank to let SondeHub use its default. |
+| **Latitude / Longitude** | The center of the area to search. Both are required; on a new install they start at the **User Reference Position** from Settings. |
+| **Distance** (km or mi) | How far around that point to search. The unit follows your Settings choice. Starts at **100 mi** (or **160 km** with metric units); clear it to search with no radius. |
+| **Limit** | How many radiosondes to fetch, **1 to 200**. Starts at **200**; clear it to let SondeHub use its default. |
 | **Received from** (Month / Day / Year) | Start date, at **00:00 UTC**. |
 | **Received to** (Month / Day / Year) | End date, up to the **current UTC time of day** on that date. |
 | **When importing** | **Add to database** (merges using the same rules as CSV *Append*) or **Replace all rows** (clears the main database first, **cannot be undone**). |
@@ -235,8 +235,8 @@ This section fetches radiosonde summaries directly from SondeHub (`api.v2.sondeh
 Then click **Query SondeHub**.
 
 - **The first time**, a dialog titled *Welcome to your first SondeHub query!* asks you not to repeatedly query the same data and reminds you that results are **limited to 200 radiosondes** at a time. Click **Acknowledge** to continue. If a query returns exactly 200 entries, you are probably missing data: narrow your search (smaller distance or a shorter date range).
-- The dates start as yesterday and today. Your last query's values (position, distance, limit, dates) are remembered the next time you open the page.
-- "Received from" must be earlier than "Received to".
+- The dates start as yesterday and today; Distance and Limit start at 100 mi (160 km) and 200 on a fresh install, and Latitude/Longitude start at your **User Reference Position** from Settings. Your last query's values (position, distance, limit, dates) are remembered the next time you open the page.
+- A query always needs a latitude and longitude. "Received from" must be earlier than "Received to".
 
 ![Screenshot: The Query SondeHub section filled in with a location, distance, and dates](images/placeholder.png)
 
@@ -652,7 +652,7 @@ You choose the final name and folder in the standard Windows save dialog.
 | Reference radius | Settings → User Reference Position | empty |
 | Alternate Ref Position (latitude / longitude) | Database page | 44.9672 / -103.7716 |
 | "Distance from" choice | Database page | Use Settings |
-| SondeHub query fields | Import page | Dates: yesterday → today; others empty |
+| SondeHub query fields | Import page | Dates: yesterday → today; Position: User Reference Position; Distance: 100 mi (160 km); Limit: 200 |
 
 ### Limits at a glance
 
@@ -698,8 +698,7 @@ Make a copy with **Export settings to csv** first if you want to keep them. Then
 
 | What you see | What to do |
 |--------------|------------|
-| *"Enter both a latitude and a longitude, or leave both empty."* | Fill in both position boxes, or clear both. |
-| *"A search distance needs a latitude and longitude to search around."* | Add a position, or clear **Distance**. |
+| *"Enter a latitude and a longitude to search around."* | Fill in both position boxes. |
 | *"'Received from' must be earlier than 'Received to'."* | Fix the dates. |
 | **Nothing imported** / *"No radiosondes matched the query."* | Widen the distance or date range. Only sondes with a landing prediction are imported. |
 | *"SondeHub returned 4xx/5xx …"* or another **SondeHub query failed** message | The server rejected the request or is unavailable, or you are offline. Check your connection and try again later. Avoid repeating the same query. |

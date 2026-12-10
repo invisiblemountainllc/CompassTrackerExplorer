@@ -51,6 +51,9 @@ public static class AppSettings
     public const double DefaultReferenceLatitude = 44.9672;
     public const double DefaultReferenceLongitude = -103.7716;
     public const double DefaultReferenceAltitudeFeet = 3120.0;
+    public const double DefaultSondeHubDistanceMiles = 100.0;
+    public const double DefaultSondeHubDistanceKilometers = 160.0;
+    public const int DefaultSondeHubLimit = 200;
 
     public static DistanceUnit Units
     {
@@ -276,33 +279,45 @@ public static class AppSettings
         !double.IsInfinity(lat) && !double.IsInfinity(lon);
 
     /// <summary>
-    /// Last used SondeHub query options, restored on the import page.
+    /// Last used SondeHub query options, restored on the import page. A new
+    /// install seeds the location from the User Reference Position so a search
+    /// always has a center.
     /// </summary>
     public static double? SondeHubLatitude
     {
-        get => GetDouble(SondeHubLatitudeKey);
+        get => GetDouble(SondeHubLatitudeKey) ?? ReferenceLatitude;
         set => SetDouble(SondeHubLatitudeKey, value);
     }
 
     public static double? SondeHubLongitude
     {
-        get => GetDouble(SondeHubLongitudeKey);
+        get => GetDouble(SondeHubLongitudeKey) ?? ReferenceLongitude;
         set => SetDouble(SondeHubLongitudeKey, value);
     }
 
     /// <summary>
-    /// Search radius around the query location, in meters.
+    /// Search radius around the query location, in meters. Defaults to 100 miles
+    /// (160 km in metric) until the user enters a value; a cleared field stays
+    /// cleared.
     /// </summary>
     public static double? SondeHubDistanceMeters
     {
-        get => GetDouble(SondeHubDistanceKey);
-        set => SetDouble(SondeHubDistanceKey, value);
+        get => LocalSettingsStore.Contains(SondeHubDistanceKey)
+            ? GetDouble(SondeHubDistanceKey)
+            : ToMeters(Units == DistanceUnit.Miles
+                ? DefaultSondeHubDistanceMiles
+                : DefaultSondeHubDistanceKilometers);
+        set => SetDoubleKeepingClear(SondeHubDistanceKey, value);
     }
 
+    /// <summary>
+    /// Maximum number of radiosondes to fetch. Defaults to 200 until the user
+    /// enters a value; a cleared field stays cleared.
+    /// </summary>
     public static int? SondeHubLimit
     {
-        get => LocalSettingsStore.Get<int?>(SondeHubLimitKey);
-        set => SetValue(SondeHubLimitKey, value);
+        get => GetIntOrDefault(SondeHubLimitKey, DefaultSondeHubLimit);
+        set => SetIntKeepingClear(SondeHubLimitKey, value);
     }
 
     public static DateOnly? SondeHubFrom
@@ -430,6 +445,27 @@ public static class AppSettings
             : defaultValue;
 
     private static void SetDoubleKeepingClear(string key, double? value)
+    {
+        if (value is null)
+        {
+            LocalSettingsStore.Set(key, string.Empty);
+        }
+        else
+        {
+            LocalSettingsStore.Set(key, value.Value);
+        }
+    }
+
+    /// <summary>
+    /// Returns the stored value, or <paramref name="defaultValue"/> only when
+    /// the user has never set the key. See <see cref="GetDoubleOrDefault"/>.
+    /// </summary>
+    private static int? GetIntOrDefault(string key, int defaultValue) =>
+        LocalSettingsStore.Contains(key)
+            ? LocalSettingsStore.Get<int?>(key)
+            : defaultValue;
+
+    private static void SetIntKeepingClear(string key, int? value)
     {
         if (value is null)
         {
