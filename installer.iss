@@ -2,7 +2,7 @@
 ; Uses a standard modern Inno Setup 6 template.
 
 #define MyAppName "CompassTrackerExplorer"
-#define MyAppVersion "1.0.0.0"
+#define MyAppVersion "1.0.96.0"
 #define MyAppPublisher "AppPublisher"
 #define MyAppExeName "CompassTrackerExplorer.exe"
 #define MyAppSourceDir "bin\Release\net11.0-windows10.0.26100.0\win-x64\publish"

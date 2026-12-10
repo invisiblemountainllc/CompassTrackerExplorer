@@ -147,6 +147,11 @@ public sealed partial class MainPage : Page
 
     private async void QuerySondeHubButton_Click(object sender, RoutedEventArgs e)
     {
+        if (!await EnsureSondeHubQueryNoticeAcknowledgedAsync())
+        {
+            return;
+        }
+
         var query = BuildQuery();
         if (query is null)
         {
@@ -437,6 +442,41 @@ public sealed partial class MainPage : Page
     /// </summary>
     private static string FormatReceivedTime(DateTimeOffset value) =>
         value.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.CurrentCulture);
+
+    /// <summary>
+    /// Shows a one-time notice before the user's first SondeHub query.
+    /// Returns false when the notice was not acknowledged, so the query does not run.
+    /// </summary>
+    private async Task<bool> EnsureSondeHubQueryNoticeAcknowledgedAsync()
+    {
+        if (AppSettings.HasAcknowledgedSondeHubQueryNotice)
+        {
+            return true;
+        }
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "Welcome to your first SondeHub query!",
+            Content = new TextBlock
+            {
+                Text =
+                    "Welcome to your first SondeHub query! Please refrain from repeatedly querying the same data, as there are ample tools in this App to save, overwrite or append all your data. In any case, your query results are limited to 200 radiosondes at a time, so if your search criteria returns exactly 200 entries, you are missing some data and will have to narrow down your search criteria",
+                TextWrapping = TextWrapping.Wrap
+            },
+            PrimaryButtonText = "Acknowledge",
+            DefaultButton = ContentDialogButton.Primary
+        };
+
+        var result = await ShowDialogAsync(dialog);
+        if (result != ContentDialogResult.Primary)
+        {
+            return false;
+        }
+
+        AppSettings.HasAcknowledgedSondeHubQueryNotice = true;
+        return true;
+    }
 
     /// <summary>
     /// Asks how the CSV should be written to the main database. Returns null

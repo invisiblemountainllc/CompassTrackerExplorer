@@ -37,6 +37,7 @@ public static class AppSettings
     private const string SondeHubLimitKey = "SondeHubLimit";
     private const string SondeHubFromKey = "SondeHubFrom";
     private const string SondeHubToKey = "SondeHubTo";
+    private const string SondeHubQueryNoticeAcknowledgedKey = "SondeHubQueryNoticeAcknowledged";
 
     public const string DefaultMarkerColor = "#E81123";
     public const int MinKmlColorBinCount = 2;
@@ -309,6 +310,12 @@ public static class AppSettings
     {
         get => GetDate(SondeHubToKey);
         set => SetDate(SondeHubToKey, value);
+    }
+
+    public static bool HasAcknowledgedSondeHubQueryNotice
+    {
+        get => ApplicationData.Current.LocalSettings.Values[SondeHubQueryNoticeAcknowledgedKey] as bool? ?? false;
+        set => ApplicationData.Current.LocalSettings.Values[SondeHubQueryNoticeAcknowledgedKey] = value;
     }
 
     public static string UnitsLabel => Units == DistanceUnit.Miles ? "mi" : "km";
