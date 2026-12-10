@@ -5,7 +5,7 @@ namespace CompassTrackerExplorer.Services;
 /// </summary>
 public static class AppInfo
 {
-    public const string VersionName = "1.0.96.0";
+    public const string VersionName = "1.0.98.0";
 
-    public const int VersionCode = 2;
+    public const int VersionCode = 3;
 }

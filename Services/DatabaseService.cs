@@ -1,11 +1,10 @@
 using System.Text;
 using Microsoft.Data.Sqlite;
-using Windows.Storage;
 
 namespace CompassTrackerExplorer.Services;
 
 /// <summary>
-/// Stores compass and radiosonde readings in a local SQLite database under the app's local folder.
+/// Stores compass and radiosonde readings in a local SQLite database under the app's local data folder.
 /// </summary>
 public sealed class DatabaseService
 {
@@ -16,7 +15,7 @@ public sealed class DatabaseService
     public DatabaseService(string? databasePath = null, bool pooling = true)
     {
         DatabasePath = databasePath
-            ?? Path.Combine(ApplicationData.Current.LocalFolder.Path, DatabaseFileName);
+            ?? Path.Combine(AppPaths.EnsureAppDataDirectory(), DatabaseFileName);
 
         _connectionString = new SqliteConnectionStringBuilder
         {

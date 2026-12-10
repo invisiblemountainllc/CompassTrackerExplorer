@@ -27,10 +27,10 @@ public static class DatabaseArchiveService
     }
 
     /// <summary>
-    /// Full path of an archive database inside the app's local folder.
+    /// Full path of an archive database inside the app's local data folder.
     /// </summary>
     public static string GetPath(int index) =>
-        Path.Combine(ApplicationData.Current.LocalFolder.Path, GetPhysicalName(index));
+        Path.Combine(AppPaths.EnsureAppDataDirectory(), GetPhysicalName(index));
 
     /// <summary>
     /// The shared database service for an archive, created on first use.
@@ -62,7 +62,7 @@ public static class DatabaseArchiveService
     public static string? GetAlias(int index)
     {
         ValidateIndex(index);
-        return ApplicationData.Current.LocalSettings.Values[AliasKey(index)] as string;
+        return LocalSettingsStore.Get<string>(AliasKey(index));
     }
 
     /// <summary>
@@ -76,11 +76,11 @@ public static class DatabaseArchiveService
 
         if (string.IsNullOrEmpty(trimmed))
         {
-            ApplicationData.Current.LocalSettings.Values.Remove(key);
+            LocalSettingsStore.Remove(key);
         }
         else
         {
-            ApplicationData.Current.LocalSettings.Values[key] = trimmed;
+            LocalSettingsStore.Set(key, trimmed);
         }
     }
 
@@ -101,3 +101,4 @@ public static class DatabaseArchiveService
         }
     }
 }
+

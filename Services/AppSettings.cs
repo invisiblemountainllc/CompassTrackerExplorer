@@ -1,5 +1,5 @@
 using System.Globalization;
-using Windows.Storage;
+
 
 namespace CompassTrackerExplorer.Services;
 
@@ -51,10 +51,10 @@ public static class AppSettings
     {
         get
         {
-            var value = ApplicationData.Current.LocalSettings.Values[UnitsKey] as string;
+            var value = LocalSettingsStore.Get<string>(UnitsKey);
             return Enum.TryParse<DistanceUnit>(value, out var unit) ? unit : DistanceUnit.Kilometers;
         }
-        set => ApplicationData.Current.LocalSettings.Values[UnitsKey] = value.ToString();
+        set => LocalSettingsStore.Set(UnitsKey, value.ToString());
     }
 
     /// <summary>
@@ -62,8 +62,8 @@ public static class AppSettings
     /// </summary>
     public static string MarkerColor
     {
-        get => ApplicationData.Current.LocalSettings.Values[MarkerColorKey] as string ?? DefaultMarkerColor;
-        set => ApplicationData.Current.LocalSettings.Values[MarkerColorKey] = value;
+        get => LocalSettingsStore.Get<string>(MarkerColorKey) ?? DefaultMarkerColor;
+        set => LocalSettingsStore.Set(MarkerColorKey, value);
     }
 
     /// <summary>
@@ -72,8 +72,8 @@ public static class AppSettings
     /// </summary>
     public static bool KmlShowGeofence
     {
-        get => ApplicationData.Current.LocalSettings.Values[KmlShowGeofenceKey] as bool? ?? true;
-        set => ApplicationData.Current.LocalSettings.Values[KmlShowGeofenceKey] = value;
+        get => LocalSettingsStore.Get<bool?>(KmlShowGeofenceKey) ?? true;
+        set => LocalSettingsStore.Set(KmlShowGeofenceKey, value);
     }
 
     /// <summary>
@@ -82,8 +82,8 @@ public static class AppSettings
     /// </summary>
     public static bool KmlShowReferenceCircle
     {
-        get => ApplicationData.Current.LocalSettings.Values[KmlShowReferenceCircleKey] as bool? ?? false;
-        set => ApplicationData.Current.LocalSettings.Values[KmlShowReferenceCircleKey] = value;
+        get => LocalSettingsStore.Get<bool?>(KmlShowReferenceCircleKey) ?? false;
+        set => LocalSettingsStore.Set(KmlShowReferenceCircleKey, value);
     }
 
     /// <summary>
@@ -93,8 +93,8 @@ public static class AppSettings
     /// </summary>
     public static bool KmlClampToGround
     {
-        get => ApplicationData.Current.LocalSettings.Values[KmlClampToGroundKey] as bool? ?? true;
-        set => ApplicationData.Current.LocalSettings.Values[KmlClampToGroundKey] = value;
+        get => LocalSettingsStore.Get<bool?>(KmlClampToGroundKey) ?? true;
+        set => LocalSettingsStore.Set(KmlClampToGroundKey, value);
     }
 
     /// <summary>
@@ -103,8 +103,8 @@ public static class AppSettings
     /// </summary>
     public static bool KmlAutoColor
     {
-        get => ApplicationData.Current.LocalSettings.Values[KmlAutoColorKey] as bool? ?? false;
-        set => ApplicationData.Current.LocalSettings.Values[KmlAutoColorKey] = value;
+        get => LocalSettingsStore.Get<bool?>(KmlAutoColorKey) ?? false;
+        set => LocalSettingsStore.Set(KmlAutoColorKey, value);
     }
 
     /// <summary>
@@ -114,12 +114,12 @@ public static class AppSettings
     {
         get
         {
-            var value = ApplicationData.Current.LocalSettings.Values[KmlColorFieldKey] as string;
+            var value = LocalSettingsStore.Get<string>(KmlColorFieldKey);
             return Enum.TryParse<KmlColorField>(value, out var parsedField)
                 ? parsedField
                 : KmlColorField.Received;
         }
-        set => ApplicationData.Current.LocalSettings.Values[KmlColorFieldKey] = value.ToString();
+        set => LocalSettingsStore.Set(KmlColorFieldKey, value.ToString());
     }
 
     /// <summary>
@@ -129,13 +129,13 @@ public static class AppSettings
     {
         get
         {
-            var value = ApplicationData.Current.LocalSettings.Values[KmlColorBinCountKey] as int?;
+            var value = LocalSettingsStore.Get<int?>(KmlColorBinCountKey);
             return value is { } count
                 ? Math.Clamp(count, MinKmlColorBinCount, MaxKmlColorBinCount)
                 : DefaultKmlColorBinCount;
         }
-        set => ApplicationData.Current.LocalSettings.Values[KmlColorBinCountKey] =
-            Math.Clamp(value, MinKmlColorBinCount, MaxKmlColorBinCount);
+        set => LocalSettingsStore.Set(KmlColorBinCountKey,
+            Math.Clamp(value, MinKmlColorBinCount, MaxKmlColorBinCount));
     }
 
     /// <summary>
@@ -145,14 +145,14 @@ public static class AppSettings
     {
         get
         {
-            var value = ApplicationData.Current.LocalSettings.Values[KmlMarkerScaleKey] as double?;
+            var value = LocalSettingsStore.Get<double?>(KmlMarkerScaleKey);
             return value is { } scale && double.IsFinite(scale)
                 ? Math.Clamp(scale, MinKmlMarkerScale, MaxKmlMarkerScale)
                 : DefaultKmlMarkerScale;
         }
-        set => ApplicationData.Current.LocalSettings.Values[KmlMarkerScaleKey] =
+        set => LocalSettingsStore.Set(KmlMarkerScaleKey,
             Math.Clamp(double.IsFinite(value) ? value : DefaultKmlMarkerScale,
-                MinKmlMarkerScale, MaxKmlMarkerScale);
+                MinKmlMarkerScale, MaxKmlMarkerScale));
     }
 
     /// <summary>
@@ -162,12 +162,12 @@ public static class AppSettings
     {
         get
         {
-            var value = ApplicationData.Current.LocalSettings.Values[KmlMarkerIconKey] as string;
+            var value = LocalSettingsStore.Get<string>(KmlMarkerIconKey);
             return Enum.TryParse<KmlMarkerIcon>(value, out var icon) && Enum.IsDefined(icon)
                 ? icon
                 : KmlMarkerIcon.SmallCircle;
         }
-        set => ApplicationData.Current.LocalSettings.Values[KmlMarkerIconKey] = value.ToString();
+        set => LocalSettingsStore.Set(KmlMarkerIconKey, value.ToString());
     }
 
     /// <summary>
@@ -231,8 +231,8 @@ public static class AppSettings
     /// </summary>
     public static bool UseAlternateReference
     {
-        get => ApplicationData.Current.LocalSettings.Values[UseAlternateReferenceKey] as bool? ?? false;
-        set => ApplicationData.Current.LocalSettings.Values[UseAlternateReferenceKey] = value;
+        get => LocalSettingsStore.Get<bool?>(UseAlternateReferenceKey) ?? false;
+        set => LocalSettingsStore.Set(UseAlternateReferenceKey, value);
     }
 
     /// <summary>
@@ -296,7 +296,7 @@ public static class AppSettings
 
     public static int? SondeHubLimit
     {
-        get => ApplicationData.Current.LocalSettings.Values[SondeHubLimitKey] as int?;
+        get => LocalSettingsStore.Get<int?>(SondeHubLimitKey);
         set => SetValue(SondeHubLimitKey, value);
     }
 
@@ -314,8 +314,8 @@ public static class AppSettings
 
     public static bool HasAcknowledgedSondeHubQueryNotice
     {
-        get => ApplicationData.Current.LocalSettings.Values[SondeHubQueryNoticeAcknowledgedKey] as bool? ?? false;
-        set => ApplicationData.Current.LocalSettings.Values[SondeHubQueryNoticeAcknowledgedKey] = value;
+        get => LocalSettingsStore.Get<bool?>(SondeHubQueryNoticeAcknowledgedKey) ?? false;
+        set => LocalSettingsStore.Set(SondeHubQueryNoticeAcknowledgedKey, value);
     }
 
     public static string UnitsLabel => Units == DistanceUnit.Miles ? "mi" : "km";
@@ -409,7 +409,7 @@ public static class AppSettings
         units == DistanceUnit.Miles ? value : value / 0.3048;
 
     private static double? GetDouble(string key) =>
-        ApplicationData.Current.LocalSettings.Values[key] as double?;
+        LocalSettingsStore.Get<double?>(key);
 
     private static void SetDouble(string key, double? value) => SetValue(key, value);
 
@@ -417,16 +417,16 @@ public static class AppSettings
     {
         if (value is null)
         {
-            ApplicationData.Current.LocalSettings.Values.Remove(key);
+            LocalSettingsStore.Remove(key);
         }
         else
         {
-            ApplicationData.Current.LocalSettings.Values[key] = value;
+            LocalSettingsStore.Set(key, value);
         }
     }
 
     private static DateOnly? GetDate(string key) =>
-        ApplicationData.Current.LocalSettings.Values[key] is string text &&
+        LocalSettingsStore.Get<string>(key) is string text &&
         DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var value)
             ? value
             : null;
@@ -434,3 +434,7 @@ public static class AppSettings
     private static void SetDate(string key, DateOnly? value) =>
         SetValue(key, value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
 }
+
+
+
+

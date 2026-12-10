@@ -40,8 +40,12 @@ BundleArtifacts/
 
 # Publish output
 publish/
+dist/
 *.pubxml
 PublishScripts/
+
+# Installer/binary outputs
+*.exe
 
 # Code analysis and tooling
 _ReSharper*/
