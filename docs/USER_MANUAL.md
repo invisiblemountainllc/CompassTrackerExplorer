@@ -118,8 +118,8 @@ This walkthrough takes you from an empty app to a map in Google Earth Web.
 
 **Step 1: Get some data.** Choose one:
 
-- **From a CSV file:** on the **Import** page click **Choose file and import**, pick your `.csv` file, then click **Append** in the dialog. (See [4.2](#42-import) for the file format.)
 - **From SondeHub:** on the **Import** page, under **Query SondeHub**, enter your latitude, longitude, a search distance, and click **Query SondeHub**. (The first time, you must click **Acknowledge** on a short notice.)
+- **From a CSV file:** on the **Import** page click **Choose file and import**, pick your `.csv` file, then click **Append** in the dialog. (See [4.2](#42-import) for the file format.)
 
 The page then shows the number of rows stored and the date range of the data.
 
