@@ -1,6 +1,6 @@
 # CompassTrackerExplorer User Manual
 
-**Version covered:** 1.1.0.0 (version code 5)
+**Version covered:** 1.1.0.1 (version code 6)
 **Software by:** Invisible Mountain, LLC
 **Support:** [support@invisiblemountainllc.com](mailto:support@invisiblemountainllc.com)
 

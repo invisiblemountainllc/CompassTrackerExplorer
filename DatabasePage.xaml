@@ -190,39 +190,22 @@
 
                     <Grid x:Name="RadiusPanel" ColumnSpacing="10">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="120" />
-                            <ColumnDefinition Width="120" />
+                            <ColumnDefinition Width="200" />
                             <ColumnDefinition Width="112" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
 
-                        <NumberBox
-                            x:Name="LatitudeBox"
-                            AutomationProperties.AutomationId="FilterLatitude"
-                            AutomationProperties.Name="Filter latitude"
-                            Header="Latitude"
-                            Maximum="90"
-                            Minimum="-90"
-                            PlaceholderText="43.825"
-                            SmallChange="0.1"
-                            SpinButtonPlacementMode="Hidden" />
-
-                        <NumberBox
-                            x:Name="LongitudeBox"
-                            Grid.Column="1"
-                            AutomationProperties.AutomationId="FilterLongitude"
-                            AutomationProperties.Name="Filter longitude"
-                            Header="Longitude"
-                            Maximum="180"
-                            Minimum="-180"
-                            PlaceholderText="-114.163"
-                            SmallChange="0.1"
-                            SpinButtonPlacementMode="Hidden" />
+                        <TextBox
+                            x:Name="CoordinatesBox"
+                            AutomationProperties.AutomationId="FilterCoordinates"
+                            AutomationProperties.Name="Filter coordinates"
+                            Header="Latitude,Longitude"
+                            PlaceholderText="43.825,-114.163" />
 
                         <NumberBox
                             x:Name="RadiusBox"
-                            Grid.Column="2"
+                            Grid.Column="1"
                             AutomationProperties.AutomationId="FilterRadius"
                             AutomationProperties.Name="Filter radius"
                             Header="Radius"
@@ -233,7 +216,7 @@
 
                         <TextBlock
                             x:Name="RadiusUnitText"
-                            Grid.Column="3"
+                            Grid.Column="2"
                             Margin="0,0,0,8"
                             VerticalAlignment="Bottom"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -297,39 +280,15 @@
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                             Style="{StaticResource CaptionTextBlockStyle}"
                             Text="Alternate Ref Position"
-                            ToolTipService.ToolTip="Optional second location for the Distance column. Values are WGS 84 decimal degrees and are remembered across restarts." />
+                            ToolTipService.ToolTip="Optional second location for the Distance column. Enter as Latitude,Longitude in WGS 84 decimal degrees; remembered across restarts." />
 
-                        <Grid ColumnSpacing="8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-
-                            <NumberBox
-                                x:Name="AlternateLatitudeBox"
-                                AutomationProperties.AutomationId="AlternateReferenceLatitude"
-                                AutomationProperties.Name="Alternate reference latitude"
-                                Header="Latitude"
-                                Maximum="90"
-                                Minimum="-90"
-                                PlaceholderText="43.546892"
-                                SmallChange="0.1"
-                                SpinButtonPlacementMode="Hidden"
-                                ValueChanged="AlternateLatitudeBox_ValueChanged" />
-
-                            <NumberBox
-                                x:Name="AlternateLongitudeBox"
-                                Grid.Column="1"
-                                AutomationProperties.AutomationId="AlternateReferenceLongitude"
-                                AutomationProperties.Name="Alternate reference longitude"
-                                Header="Longitude"
-                                Maximum="180"
-                                Minimum="-180"
-                                PlaceholderText="-116.114305"
-                                SmallChange="0.1"
-                                SpinButtonPlacementMode="Hidden"
-                                ValueChanged="AlternateLongitudeBox_ValueChanged" />
-                        </Grid>
+                        <TextBox
+                            x:Name="AlternateCoordinatesBox"
+                            AutomationProperties.AutomationId="AlternateReferenceCoordinates"
+                            AutomationProperties.Name="Alternate reference coordinates"
+                            Header="Latitude,Longitude"
+                            PlaceholderText="43.546892,-116.114305"
+                            LostFocus="AlternateCoordinatesBox_LostFocus" />
 
                         <ToggleSwitch
                             x:Name="UseAlternateReferenceToggle"

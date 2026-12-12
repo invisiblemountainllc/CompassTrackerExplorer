@@ -56,8 +56,9 @@ public sealed partial class DatabasePage : Page
         KmlColorBinsCombo.SelectedIndex =
             AppSettings.EffectiveKmlColorBinCount - AppSettings.MinKmlColorBinCount;
 
-        AlternateLatitudeBox.Value = AppSettings.AlternateReferenceLatitude ?? double.NaN;
-        AlternateLongitudeBox.Value = AppSettings.AlternateReferenceLongitude ?? double.NaN;
+        AlternateCoordinatesBox.Text = FormatCoordinatePair(
+            AppSettings.AlternateReferenceLatitude,
+            AppSettings.AlternateReferenceLongitude);
         UseAlternateReferenceToggle.IsOn = AppSettings.UseAlternateReference;
 
         for (var i = 0; i < DatabaseArchiveService.ArchiveCount; i++)
@@ -732,8 +733,7 @@ public sealed partial class DatabasePage : Page
 
             if (filter?.Spatial is RadiusFilter radius)
             {
-                LatitudeBox.Value = radius.CenterLatitude;
-                LongitudeBox.Value = radius.CenterLongitude;
+                CoordinatesBox.Text = FormatCoordinatePair(radius.CenterLatitude, radius.CenterLongitude);
                 RadiusBox.Value = AppSettings.FromKilometers(radius.RadiusKilometers);
             }
         }
@@ -746,25 +746,28 @@ public sealed partial class DatabasePage : Page
         await LoadAsync(filter);
     }
 
-    private void AlternateLatitudeBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    private void AlternateCoordinatesBox_LostFocus(object sender, RoutedEventArgs e)
     {
         if (!_initialized)
         {
             return;
         }
 
-        AppSettings.AlternateReferenceLatitude = double.IsNaN(args.NewValue) ? null : args.NewValue;
-        UpdateDistanceReferenceStatus();
-    }
-
-    private void AlternateLongitudeBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
-    {
-        if (!_initialized)
+        if (!TryParseCoordinatePair(
+                AlternateCoordinatesBox.Text,
+                "Alternate Ref Position",
+                allowEmpty: true,
+                out var latitude,
+                out var longitude,
+                out var error))
         {
+            ShowStatus(InfoBarSeverity.Warning, "Check the Alternate Ref Position", error);
             return;
         }
 
-        AppSettings.AlternateReferenceLongitude = double.IsNaN(args.NewValue) ? null : args.NewValue;
+        AppSettings.AlternateReferenceLatitude = latitude;
+        AppSettings.AlternateReferenceLongitude = longitude;
+        AlternateCoordinatesBox.Text = FormatCoordinatePair(latitude, longitude);
         UpdateDistanceReferenceStatus();
     }
 
@@ -846,8 +849,7 @@ public sealed partial class DatabasePage : Page
         _markDeleteHeaderFilterActive = false;
         _filterBeforeFavoritesHeader = null;
         _filterBeforeMarkDeleteHeader = null;
-        LatitudeBox.Value = double.NaN;
-        LongitudeBox.Value = double.NaN;
+        CoordinatesBox.Text = string.Empty;
         RadiusBox.Value = double.NaN;
         MaxAglBox.Value = double.NaN;
         MaxAltBox.Value = double.NaN;
@@ -1510,32 +1512,36 @@ public sealed partial class DatabasePage : Page
     }
 
     /// <summary>
-    /// Builds the radius filter. Returns a null filter (no error) when all three
-    /// radius fields are empty so the row detail filters can be used alone.
+    /// Builds the radius filter. Returns a null filter (no error) when the
+    /// coordinate and radius fields are empty so the row detail filters can be used alone.
     /// </summary>
     private bool TryCreateRadiusFilter(out RadiusFilter? filter, out string error)
     {
         filter = null;
         error = string.Empty;
 
-        var latitude = LatitudeBox.Value;
-        var longitude = LongitudeBox.Value;
         var radius = RadiusBox.Value;
+        var hasCoordinates = !string.IsNullOrWhiteSpace(CoordinatesBox.Text);
 
-        if (double.IsNaN(latitude) && double.IsNaN(longitude) && double.IsNaN(radius))
+        if (!hasCoordinates && double.IsNaN(radius))
         {
             return true;
         }
 
-        if (double.IsNaN(latitude) || latitude < -90 || latitude > 90)
+        if (!hasCoordinates)
         {
-            error = "Enter a latitude between -90 and 90 in decimal degrees.";
+            error = "Enter Latitude,Longitude in decimal degrees, for example 43.825,-114.163.";
             return false;
         }
 
-        if (double.IsNaN(longitude) || longitude < -180 || longitude > 180)
+        if (!TryParseCoordinatePair(
+                CoordinatesBox.Text,
+                "Filter coordinates",
+                allowEmpty: false,
+                out var latitude,
+                out var longitude,
+                out error))
         {
-            error = "Enter a longitude between -180 and 180 in decimal degrees.";
             return false;
         }
 
@@ -1545,7 +1551,7 @@ public sealed partial class DatabasePage : Page
             return false;
         }
 
-        filter = new RadiusFilter(latitude, longitude, AppSettings.ToKilometers(radius));
+        filter = new RadiusFilter(latitude!.Value, longitude!.Value, AppSettings.ToKilometers(radius));
         return true;
     }
 
@@ -1660,6 +1666,70 @@ public sealed partial class DatabasePage : Page
         date = parsed;
         return true;
     }
+
+    /// <summary>
+    /// Parses a "lat,lon" pair in WGS 84 decimal degrees. Empty input is allowed
+    /// only when <paramref name="allowEmpty"/> is true (used for the optional
+    /// alternate reference position).
+    /// </summary>
+    private static bool TryParseCoordinatePair(
+        string? text,
+        string label,
+        bool allowEmpty,
+        out double? latitude,
+        out double? longitude,
+        out string error)
+    {
+        latitude = null;
+        longitude = null;
+        error = string.Empty;
+
+        var trimmed = text?.Trim() ?? string.Empty;
+        if (trimmed.Length == 0)
+        {
+            if (allowEmpty)
+            {
+                return true;
+            }
+
+            error = $"{label}: enter coordinates as Latitude,Longitude (for example 43.825,-114.163).";
+            return false;
+        }
+
+        var parts = trimmed.Split(',', StringSplitOptions.TrimEntries);
+        if (parts.Length != 2 ||
+            !TryParseDoubleFlexible(parts[0], out var lat) ||
+            !TryParseDoubleFlexible(parts[1], out var lon))
+        {
+            error = $"{label}: enter coordinates as Latitude,Longitude (for example 43.825,-114.163).";
+            return false;
+        }
+
+        if (double.IsNaN(lat) || double.IsInfinity(lat) || lat < -90 || lat > 90)
+        {
+            error = $"{label}: latitude must be between -90 and 90.";
+            return false;
+        }
+
+        if (double.IsNaN(lon) || double.IsInfinity(lon) || lon < -180 || lon > 180)
+        {
+            error = $"{label}: longitude must be between -180 and 180.";
+            return false;
+        }
+
+        latitude = lat;
+        longitude = lon;
+        return true;
+    }
+
+    private static string FormatCoordinatePair(double? latitude, double? longitude) =>
+        latitude is { } lat && longitude is { } lon
+            ? $"{lat.ToString("0.######", CultureInfo.InvariantCulture)},{lon.ToString("0.######", CultureInfo.InvariantCulture)}"
+            : string.Empty;
+
+    private static bool TryParseDoubleFlexible(string text, out double value) =>
+        double.TryParse(text, NumberStyles.Float | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out value) ||
+        double.TryParse(text, NumberStyles.Float | NumberStyles.AllowLeadingSign, CultureInfo.CurrentCulture, out value);
 
     private async Task LoadAsync(ReadingFilter? filter)
     {
